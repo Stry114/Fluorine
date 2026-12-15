@@ -343,9 +343,13 @@
     writer.i16(0);
     writer.raw([2, 0, 5, 3, 0, 0, 0, 0, 0, 0]); // PANOSE
 
-    writer.u32(0x00000001); // Basic Latin.
-    writer.u32(0x80000000); // Latin-1 supplement.
-    writer.u32(hasCJK ? 0x00010000 : 0);
+    // Unicode ranges (OpenType OS/2 bit positions): Basic Latin(0),
+    // Latin-1 Supplement(1), General Punctuation(31); CJK Symbols and
+    // Punctuation(48) + CJK Unified Ideographs(59) in range2; Halfwidth and
+    // Fullwidth Forms(68) in range3.
+    writer.u32(0x80000003); // Basic Latin + Latin-1 Supplement + General Punctuation.
+    writer.u32(hasCJK ? 0x08010000 : 0); // CJK Symbols/Punctuation + CJK Unified Ideographs.
+    writer.u32(hasCJK ? 0x00000010 : 0); // Halfwidth and Fullwidth Forms.
     writer.u32(0);
     writer.raw(Array.from('FLOR').map(function (c) { return c.charCodeAt(0); }));
     writer.u16(0x0040);
@@ -356,8 +360,10 @@
     writer.i16(0);
     writer.u16(1000);
     writer.u16(250);
-    writer.u32(0x00000001);
-    writer.u32(hasCJK ? 0x00080000 : 0);
+    // Code page ranges: Latin 1 (bit 0); Simplified Chinese 936 (bit 18) and
+    // Traditional Chinese 950 (bit 20) so Word treats the font as CJK-capable.
+    writer.u32(hasCJK ? 0x00140001 : 0x00000001);
+    writer.u32(0);
     writer.i16(500);
     writer.i16(700);
     writer.u16(0);

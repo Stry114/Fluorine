@@ -554,9 +554,12 @@ public enum TrueTypeFontBuilder {
         data.appendInt16(0)
         data.append(Data([2, 0, 5, 3, 0, 0, 0, 0, 0, 0])) // PANOSE
 
-        data.appendUInt32(0x00000001) // Basic Latin.
-        data.appendUInt32(0x80000000) // Latin-1 supplement.
-        data.appendUInt32(hasCJK ? 0x00010000 : 0)
+        // Unicode ranges: Basic Latin(0), Latin-1 Supplement(1), General
+        // Punctuation(31); CJK Symbols/Punctuation(48) + CJK Unified
+        // Ideographs(59); Halfwidth and Fullwidth Forms(68).
+        data.appendUInt32(0x80000003) // Basic Latin + Latin-1 + General Punctuation.
+        data.appendUInt32(hasCJK ? 0x08010000 : 0) // CJK Symbols/Ideographs.
+        data.appendUInt32(hasCJK ? 0x00000010 : 0) // Halfwidth/Fullwidth Forms.
         data.appendUInt32(0)
         data.append(contentsOf: Array("FLOR".utf8))
         data.appendUInt16(0x0040)
@@ -567,8 +570,10 @@ public enum TrueTypeFontBuilder {
         data.appendInt16(0)
         data.appendUInt16(1000)
         data.appendUInt16(250)
-        data.appendUInt32(0x00000001)
-        data.appendUInt32(hasCJK ? 0x00080000 : 0)
+        // Code pages: Latin 1 (bit 0); Simplified Chinese 936 (bit 18) and
+        // Traditional Chinese 950 (bit 20).
+        data.appendUInt32(hasCJK ? 0x00140001 : 0x00000001)
+        data.appendUInt32(0)
         data.appendInt16(500)
         data.appendInt16(700)
         data.appendUInt16(0)

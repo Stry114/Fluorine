@@ -188,6 +188,7 @@
               ? { width: record.trackpadSize.width, height: record.trackpadSize.height }
               : TRACKPAD_SIZE,
             adjust: F.NotebookMetrics.clampAdjust(record.adjust),
+            compressed: record.compressed === true,
             updatedAt: typeof record.updatedAt === 'string'
               ? record.updatedAt
               : new Date().toISOString(),
@@ -392,11 +393,17 @@
     return Object.keys(state.glyphs).length;
   }
 
+  let lastSaveErrorAt = 0;
+
   async function saveStateNow() {
     const result = await F.Store.save(state);
     if (!result.ok) {
-      toast('本地保存失败（存储配额已满）：请导出备份 JSON 或清理浏览器站点数据。' +
-        (result.error && result.error.message ? ' ' + result.error.message : ''), true);
+      const now = Date.now();
+      if (now - lastSaveErrorAt > 15000) {
+        lastSaveErrorAt = now;
+        toast('本地保存失败（存储配额已满）：请先“备份 JSON”，或清理浏览器站点数据后重试。' +
+          (result.error && result.error.message ? ' ' + result.error.message : ''), true);
+      }
     }
     return result.ok;
   }
@@ -1036,7 +1043,10 @@
 
     const record = {
       character: target,
-      strokes: draftStrokes.map(strokeToStored),
+      strokes: draftStrokes.map(strokeToStored).map(function (stroke) {
+        return F.NotebookMetrics.compressStroke(stroke);
+      }),
+      compressed: true,
       adjust: F.NotebookMetrics.clampAdjust(currentAdjust),
       updatedAt: new Date().toISOString(),
     };
@@ -1317,6 +1327,7 @@
             ? { width: record.trackpadSize.width, height: record.trackpadSize.height }
             : TRACKPAD_SIZE,
           adjust: F.NotebookMetrics.clampAdjust(record.adjust),
+          compressed: record.compressed === true,
           updatedAt: typeof record.updatedAt === 'string'
             ? record.updatedAt
             : new Date(0).toISOString(),
@@ -2399,8 +2410,24 @@
     });
   }
 
+  // One-time compaction of old (uncompressed) stored strokes to shrink storage.
+  function compressUncompressedGlyphs() {
+    let changed = false;
+    for (const key of Object.keys(state.glyphs)) {
+      const glyph = state.glyphs[key];
+      if (!glyph || glyph.compressed) continue;
+      glyph.strokes = (glyph.strokes || []).map(function (stroke) {
+        return F.NotebookMetrics.compressStroke(stroke);
+      });
+      glyph.compressed = true;
+      changed = true;
+    }
+    return changed;
+  }
+
   async function init() {
     state = buildState(await F.Store.load());
+    compressUncompressedGlyphs();
     els.paragraphInput.value = state.paragraphText;
     els.strokeWidthInput.value = String(state.strokeWidth);
     els.strokeWidthValue.textContent = String(state.strokeWidth);

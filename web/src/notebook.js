@@ -217,6 +217,47 @@
     });
   }
 
+  // Shrink a stroke before it is stored/saved: keep the simplified/resampled
+  // centerline (the same one used for outlining) with each point's nearest raw
+  // pressure. Cuts stored point count by ~5-10x, avoiding storage quota issues.
+  function compressStroke(stroke) {
+    const points = (stroke && stroke.points) || [];
+    if (!points.length) return { points: [] };
+    function withPressure(p, nearest) {
+      const out = { x: Math.round(p.x), y: Math.round(p.y) };
+      if (nearest && Number.isFinite(nearest.pressure)) {
+        out.pressure = Math.round(nearest.pressure * 100) / 100;
+      }
+      return out;
+    }
+    function nearestTo(p) {
+      let best = null;
+      let bestDistance = Infinity;
+      for (const q of points) {
+        const dx = p.x - q.x;
+        const dy = p.y - q.y;
+        const d = dx * dx + dy * dy;
+        if (d < bestDistance) {
+          bestDistance = d;
+          best = q;
+        }
+      }
+      return best;
+    }
+    if (points.length <= 2) {
+      return { points: points.map(function (p) { return withPressure(p, p); }) };
+    }
+    const centerline = StrokeGeometry.prepareCenterline(points);
+    if (!centerline.length) return { points: [] };
+    if (centerline.length >= points.length) {
+      // Sparse stroke: resampling would add points; keep the original samples.
+      return { points: points.map(function (p) { return withPressure(p, p); }) };
+    }
+    return {
+      points: centerline.map(function (p) { return withPressure(p, nearestTo(p)); }),
+    };
+  }
+
   Fluorine.NotebookMetrics = {
     MAX_ADVANCE: MAX_ADVANCE,
     clampAdjust: clampAdjust,
@@ -226,5 +267,6 @@
     transformPoint: transformPoint,
     boundsOfContours: boundsOfContours,
     migrateGuideStrokes: migrateGuideStrokes,
+    compressStroke: compressStroke,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

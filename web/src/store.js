@@ -33,8 +33,14 @@
         if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
       };
       request.onsuccess = function () { resolve(request.result); };
-      request.onerror = function () { reject(request.error || new Error('IndexedDB open failed')); };
-      request.onblocked = function () { reject(new Error('IndexedDB blocked')); };
+      request.onerror = function () {
+        dbPromise = null;
+        reject(request.error || new Error('IndexedDB open failed'));
+      };
+      request.onblocked = function () {
+        dbPromise = null;
+        reject(new Error('IndexedDB blocked'));
+      };
     });
     return dbPromise;
   }
@@ -66,6 +72,61 @@
     return Math.round(value * 100) / 100;
   }
 
+  /* ---- Gzip wrapper: keep large states far below storage limits ---- */
+  function supportsCompression() {
+    return typeof global.CompressionStream === 'function' &&
+      typeof global.DecompressionStream === 'function' &&
+      typeof global.Blob === 'function' &&
+      typeof global.Response === 'function';
+  }
+
+  function bytesToBase64(bytes) {
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return global.btoa(binary);
+  }
+
+  function base64ToBytes(text) {
+    const binary = global.atob(text);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+
+  async function encode(data) {
+    const json = JSON.stringify(data);
+    if (supportsCompression()) {
+      try {
+        const stream = new global.Blob([json]).stream()
+          .pipeThrough(new global.CompressionStream('gzip'));
+        const buffer = await new global.Response(stream).arrayBuffer();
+        return { encoding: 'gzip', payload: bytesToBase64(new Uint8Array(buffer)) };
+      } catch (error) {
+        // Fall through to plain JSON.
+      }
+    }
+    return { encoding: 'json', payload: json };
+  }
+
+  async function decode(value) {
+    if (value && typeof value === 'object' && typeof value.encoding === 'string' &&
+        typeof value.payload === 'string') {
+      if (value.encoding === 'gzip') {
+        if (!supportsCompression()) throw new Error('gzip storage unsupported');
+        const bytes = base64ToBytes(value.payload);
+        const stream = new global.Blob([bytes]).stream()
+          .pipeThrough(new global.DecompressionStream('gzip'));
+        const text = await new global.Response(stream).text();
+        return JSON.parse(text);
+      }
+      if (value.encoding === 'json') return JSON.parse(value.payload);
+    }
+    return value;
+  }
+
   // Compact wire format (version 4): points as [x, y, pressure] arrays.
   function compact(state) {
     const glyphs = {};
@@ -75,6 +136,7 @@
         character: glyph.character,
         adjust: glyph.adjust,
         updatedAt: glyph.updatedAt,
+        compressed: glyph.compressed === true,
         strokes: (glyph.strokes || []).map(function (stroke) {
           return {
             points: stroke.points.map(function (point) {
@@ -97,6 +159,7 @@
       smoothStroke: state.smoothStroke,
       canvasScale: state.canvasScale,
       previewFontSize: state.previewFontSize,
+      importedAdjust: state.importedAdjust || {},
       glyphs: glyphs,
     };
   }
@@ -112,6 +175,7 @@
           character: glyph.character,
           adjust: glyph.adjust,
           updatedAt: glyph.updatedAt,
+          compressed: glyph.compressed === true,
           strokes: (glyph.strokes || []).map(function (stroke) {
             return {
               points: (stroke.points || []).map(function (a) {
@@ -129,13 +193,19 @@
   async function load() {
     try {
       const value = await idbGet();
-      if (value) return expand(value);
+      if (value) {
+        const decoded = await decode(value);
+        if (decoded) return expand(decoded);
+      }
     } catch (error) {
       // IndexedDB unavailable/blocked: fall back to legacy localStorage.
     }
     try {
       const raw = global.localStorage && global.localStorage.getItem(LEGACY_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const decoded = await decode(JSON.parse(raw));
+        if (decoded) return expand(decoded);
+      }
     } catch (error) {
       // Corrupt legacy data: start fresh.
     }
@@ -144,13 +214,14 @@
 
   async function save(state) {
     const data = compact(state);
+    const wrapped = await encode(data);
     try {
-      await idbPut(data);
+      await idbPut(wrapped);
       try { global.localStorage.removeItem(LEGACY_KEY); } catch (error) { /* ignore */ }
       return { ok: true, backend: 'indexeddb' };
     } catch (error) {
       try {
-        global.localStorage.setItem(LEGACY_KEY, JSON.stringify(data));
+        global.localStorage.setItem(LEGACY_KEY, JSON.stringify(wrapped));
         return { ok: true, backend: 'localstorage' };
       } catch (quotaError) {
         return { ok: false, error: quotaError };

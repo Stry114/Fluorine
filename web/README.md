@@ -41,7 +41,8 @@ Fluorine 的静态网页版：在 iPad 上用 Apple Pencil 写自己的字体，
 - 支持“放弃草稿（全部重录）”：清除全部已录入手写字符并从文段开头重新录入，底稿字体保留；
 - 笔画粗细 20–100 可调（默认 **80**）；笔迹自动保存在浏览器本地（**IndexedDB**，配额远大于 localStorage）；支持 JSON 备份与恢复。
 - **禁用 Safari 双击放大**：`touch-action: manipulation` + `dblclick`/`gesturestart` 阻止默认行为（配合 viewport 的 user-scalable=no）。
-- **存储格式与配额**：笔迹点以紧凑的 `[x, y, pressure]` 数组保存（坐标取整、压力两位小数、不存 time），体积约为旧 JSON 对象的十分之一；旧版 localStorage 数据首次载入时自动迁移到 IndexedDB 并移除旧键以释放配额。IndexedDB 不可用时退回紧凑 localStorage；仍写满时提示导出备份 JSON，不会崩溃。
+- **存储格式与配额**：确认字形时把笔迹压成简化中心线（密度可降约 30 倍；稀疏笔迹保留原始采样），落盘前再把整个状态 **gzip→base64** 后存入 IndexedDB（浏览器不支持压缩时退回纯 JSON）；旧数据首次载入时自动压缩并回写，旧版 localStorage 数据迁移后移除旧键。微调信息（含底稿字的逐字补正）也会持久化。IndexedDB 不可用时退回 localStorage；仍写满时（15 秒内只提示一次）提示导出备份 JSON，不会崩溃。
+- **导出字体的中文兼容**：生成字体时填写 OS/2 `ulUnicodeRange`（增加 CJK 标点、CJK 统一汉字、全角形式）与 `ulCodePageRange`（简体中文 936 / 繁体中文 950），避免 Word 等把字体当成纯西文字体而拒绝用于中文；cmap 同时提供 Unicode BMP 与 Windows BMP 子表。
 - 输入诊断：实时显示 pointerType、pressure、tilt、altitude/azimuth、合并事件数量、采样率与 hover。
 - 安装为 PWA 后可离线打开（需要 HTTPS 或 localhost）。
 

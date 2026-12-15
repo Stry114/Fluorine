@@ -115,6 +115,19 @@ close(nbLine.bounds.x, 86, 'notebook preserves written left position', 0.5);
 close(nbLine.bounds.y, -14, 'notebook preserves baseline-relative y', 0.5);
 close(nbLine.bounds.height, 28, 'notebook keeps written stroke height', 0.5);
 
+// Stored-stroke compaction (quota fix): dense captured points collapse to a
+// simplified centerline and still build the same kind of glyph.
+const denseStroke = {
+  points: Array.from({ length: 200 }, function (_, i) {
+    return { x: 300 + i * 2, y: 500 + 40 * Math.sin(i / 20), pressure: 0.6 };
+  }),
+};
+const compactstroke = NB.compressStroke(denseStroke);
+require(compactstroke.points.length < 60,
+  `compressStroke shrinks dense strokes (${compactstroke.points.length} points)`);
+require(NB.buildGlyph([compactstroke], 80, null) !== null,
+  'compressed stroke still builds a glyph');
+
 // An off-centre stroke stays off-centre (the normalizer would re-centre it).
 const offsetStroke = { points: [{ x: 600, y: 300, time: 0 }, { x: 700, y: 300, time: 0.2 }] };
 const nbOffset = NB.buildGlyph([offsetStroke], 28, null);
