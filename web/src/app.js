@@ -225,6 +225,12 @@
   let importedFont = null;
   let previewFace = null;
   let previewGeneration = 0;
+  let previewFaceFamily = '';
+  let basePreviewFace = null;
+  let basePreviewFamily = '';
+  let basePreviewGeneration = 0;
+  let basePreviewKey = '';
+  let basePreviewBuildingKey = '';
 
   // Position-faithful editing: editIndex is the exact occurrence being edited.
   let editIndex = -1;
@@ -431,11 +437,123 @@
 
   const PREVIEW_FALLBACK_FONT = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
 
-  function applyPreviewFontFamily(family) {
-    previewFontFamily = family ? '"' + family + '", ' + PREVIEW_FALLBACK_FONT : '';
+  // Font stack: dynamic recorded-glyph face, then the static base (imported)
+  // face, then the system fallback.
+  function updatePreviewFontStack() {
+    const parts = [];
+    if (previewFaceFamily) parts.push('"' + previewFaceFamily + '"');
+    if (basePreviewFamily) parts.push('"' + basePreviewFamily + '"');
+    parts.push(PREVIEW_FALLBACK_FONT);
+    previewFontFamily = parts.join(', ');
     els.paragraphPreview.style.fontFamily = previewFontFamily;
     updateCanvasSize();
     renderExportPreviews();
+  }
+
+  function applyPreviewFontFamily(family) {
+    previewFaceFamily = family || '';
+    updatePreviewFontStack();
+  }
+
+  // Imported glyphs that carry a non-default nudge: kept in the small dynamic
+  // preview face so adjusting them does not rebuild the large base face.
+  function previewImportedOverrides() {
+    const result = {};
+    if (!importedFont || !state.importedAdjust) return result;
+    for (const ch of Object.keys(state.importedAdjust)) {
+      const record = state.glyphs[ch];
+      if (record && record.strokes && record.strokes.length) continue;
+      const adjust = F.NotebookMetrics.clampAdjust(state.importedAdjust[ch]);
+      if (adjust.dx === 0 && adjust.dy === 0 && adjust.scale === 1) continue;
+      const glyph = adjustedImportedGlyph(ch);
+      if (glyph) result[ch] = glyph;
+    }
+    return result;
+  }
+
+  function basePreviewKeyValue() {
+    if (!importedFont) return '';
+    return importedFont.familyName + '|' + importedFont.fileName + '|' +
+      uniqueVisibleCharacters(sourceText()).join('') + '|' +
+      F.GlyphCatalog.defaultCharacters.join('');
+  }
+
+  function baseImportedGlyphsForPreview() {
+    const result = {};
+    if (!importedFont) return result;
+    const keep = new Set();
+    for (const ch of uniqueVisibleCharacters(sourceText())) keep.add(ch);
+    for (const ch of F.GlyphCatalog.defaultCharacters) keep.add(ch);
+    for (const ch of keep) {
+      const glyph = importedFont.glyph(ch);
+      if (glyph) result[ch] = glyph;
+    }
+    return result;
+  }
+
+  function clearBasePreviewFont() {
+    basePreviewKey = '';
+    basePreviewBuildingKey = '';
+    if (basePreviewFace) {
+      try { document.fonts.delete(basePreviewFace); } catch (error) { /* ignore */ }
+      basePreviewFace = null;
+    }
+    basePreviewFamily = '';
+  }
+
+  function ensureBasePreviewFont() {
+    if (!importedFont) {
+      clearBasePreviewFont();
+      return;
+    }
+    const key = basePreviewKeyValue();
+    if (basePreviewFamily && basePreviewKey === key) return;
+    if (basePreviewBuildingKey === key) return;
+    basePreviewKey = key;
+    basePreviewBuildingKey = key;
+    const glyphs = baseImportedGlyphsForPreview();
+    if (!Object.keys(glyphs).length) {
+      clearBasePreviewFont();
+      basePreviewKey = key;
+      basePreviewBuildingKey = key;
+      return;
+    }
+    let font;
+    try {
+      font = F.TrueTypeFontBuilder.makeFontData({
+        document: { version: 1, glyphs: {} },
+        importedGlyphs: glyphs,
+        familyName: 'Fluorine Base ' + (++basePreviewGeneration),
+        now: new Date(),
+      });
+    } catch (error) {
+      basePreviewBuildingKey = '';
+      return;
+    }
+    const family = font.familyName;
+    let face;
+    try {
+      face = new FontFace(family, font.data.buffer.slice(
+        font.data.byteOffset,
+        font.data.byteOffset + font.data.byteLength
+      ));
+    } catch (error) {
+      basePreviewBuildingKey = '';
+      return;
+    }
+    face.load().then(function (loaded) {
+      basePreviewBuildingKey = '';
+      if (basePreviewKey !== key) return;
+      if (basePreviewFace) {
+        try { document.fonts.delete(basePreviewFace); } catch (error) { /* ignore */ }
+      }
+      try { document.fonts.add(loaded); } catch (error) { /* ignore */ }
+      basePreviewFace = loaded;
+      basePreviewFamily = family;
+      updatePreviewFontStack();
+    }).catch(function () {
+      basePreviewBuildingKey = '';
+    });
   }
 
   function applyPreviewFontSize() {
@@ -462,19 +580,24 @@
     }
     const generation = ++previewGeneration;
 
-    if (!hasAnyGlyph()) {
+    if (importedFont) ensureBasePreviewFont();
+    const overrides = previewImportedOverrides();
+    const recordedCount = Object.keys(state.glyphs).filter(function (key) {
+      const record = state.glyphs[key];
+      return record && record.strokes && record.strokes.length;
+    }).length;
+    if (!recordedCount && !Object.keys(overrides).length) {
+      // Imported-only (or empty): the static base face (if any) handles it.
       clearPreviewFace();
       renderParagraphPreview();
       return;
     }
 
-    refreshNormalized();
-
     let font;
     try {
       font = F.TrueTypeFontBuilder.makeFontData({
         document: { version: 1, glyphs: state.glyphs },
-        importedGlyphs: importedGlyphsForFont(),
+        importedGlyphs: overrides,
         normalizedGlyphs: normalizedGlyphs,
         familyName: 'Fluorine Preview ' + generation,
         now: new Date(),
@@ -688,7 +811,7 @@
     previewTimer = setTimeout(function () {
       previewTimer = null;
       rebuildPreviewFont();
-    }, 250);
+    }, 100);
   }
 
   function renderTarget() {
@@ -833,7 +956,21 @@
     renderTarget();
     updateButtons();
     redrawCanvas();
+    scrollTargetIntoView();
     return true;
+  }
+
+  function scrollTargetIntoView() {
+    const span = els.paragraphPreview.querySelector('.preview-char.is-target');
+    if (!span) return;
+    const container = els.paragraphPreview;
+    const c = container.getBoundingClientRect();
+    const s = span.getBoundingClientRect();
+    const margin = 12;
+    if (s.top < c.top + margin || s.bottom > c.bottom - margin) {
+      const targetTop = container.scrollTop + (s.top - c.top) - (c.height - s.height) / 2;
+      container.scrollTop = Math.max(0, targetTop);
+    }
   }
 
   function selectPosition(index) {
@@ -914,6 +1051,7 @@
     saveStateNow();
     renderAll();
     rebuildPreviewFont();
+    if (hasNext) scrollTargetIntoView();
 
     if (hasNext) {
       setStatus('“' + target + '”已按书写原样保存。继续录入“' + next + '”（' +
@@ -1232,6 +1370,7 @@
     file.arrayBuffer().then(function (buffer) {
       const font = F.ImportedFont.parse(buffer, file.name);
       importedFont = font;
+      clearBasePreviewFont();
       clearQueueIfNeeded();
       renderAll();
       rebuildPreviewFont();
@@ -1248,6 +1387,7 @@
   function removeImportedFont() {
     if (!importedFont) return;
     importedFont = null;
+    clearBasePreviewFont();
     clearQueueIfNeeded();
     renderAll();
     rebuildPreviewFont();
