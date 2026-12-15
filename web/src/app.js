@@ -77,6 +77,8 @@
     onboardFresh: document.getElementById('onboardFresh'),
     onboardOpenDoc: document.getElementById('onboardOpenDoc'),
     onboardDefault: document.getElementById('onboardDefault'),
+    onboardDrugs: document.getElementById('onboardDrugs'),
+    presetSelect: document.getElementById('presetSelect'),
     importedFontLabel: document.getElementById('importedFontLabel'),
     removeFontButton: document.getElementById('removeFontButton'),
     shareButton: document.getElementById('shareButton'),
@@ -116,6 +118,7 @@
       smoothStrength: DEFAULT_SMOOTH_STRENGTH,
       canvasScale: 0.5,
       previewFontSize: DEFAULT_PREVIEW_FONT_SIZE,
+      importedAdjust: {},
     };
   }
 
@@ -197,6 +200,11 @@
       loaded.smoothStrength = clampSmoothStrength(parsed.smoothStrength);
       loaded.canvasScale = clampCanvasScale(parsed.canvasScale);
       loaded.previewFontSize = clampPreviewFontSize(parsed.previewFontSize);
+      if (parsed.importedAdjust && typeof parsed.importedAdjust === 'object') {
+        for (const key of Object.keys(parsed.importedAdjust)) {
+          loaded.importedAdjust[key] = F.NotebookMetrics.clampAdjust(parsed.importedAdjust[key]);
+        }
+      }
       if (sourceVersion < 3) {
         for (const key of Object.keys(loaded.glyphs)) {
           const glyph = loaded.glyphs[key];
@@ -267,6 +275,27 @@
     return characterCount() > 0 || Boolean(importedFont);
   }
 
+  // Imported (base) glyph contours with the per-character fine-tuning applied,
+  // so nudging an imported character works just like a recorded one.
+  function adjustedImportedGlyph(character) {
+    if (!importedFont) return null;
+    const glyph = importedFont.glyph(character);
+    if (!glyph) return null;
+    const adjust = F.NotebookMetrics.clampAdjust(state.importedAdjust && state.importedAdjust[character]);
+    if (adjust.dx === 0 && adjust.dy === 0 && adjust.scale === 1) return glyph;
+    const bounds = F.NotebookMetrics.boundsOfContours(glyph.contours);
+    const centerX = (bounds.minX + bounds.maxX) / 2;
+    const contours = glyph.contours.map(function (contour) {
+      return contour.map(function (point) {
+        const t = F.NotebookMetrics.transformPoint(point, centerX, adjust);
+        return { x: t.x, y: t.y };
+      });
+    });
+    const advance = Math.max(0, Math.min(4000,
+      Math.round(glyph.advanceWidth * adjust.scale + adjust.dx)));
+    return { character: character, contours: contours, advanceWidth: advance, adjust: adjust };
+  }
+
   function importedGlyphsForFont() {
     if (!importedFont) return {};
     const keep = new Set([' ']);
@@ -281,7 +310,7 @@
     for (const character of keep) {
       const recorded = state.glyphs[character];
       if (recorded && recorded.strokes && recorded.strokes.length) continue;
-      const glyph = importedFont.glyph(character);
+      const glyph = adjustedImportedGlyph(character);
       if (glyph) result[character] = glyph;
     }
     return result;
@@ -602,9 +631,13 @@
     if (target === lastAdjustTarget) return;
     lastAdjustTarget = target;
     const record = target ? state.glyphs[target] : null;
-    currentAdjust = record && record.adjust
-      ? F.NotebookMetrics.clampAdjust(record.adjust)
-      : F.NotebookMetrics.defaultAdjust();
+    if (record && record.adjust) {
+      currentAdjust = F.NotebookMetrics.clampAdjust(record.adjust);
+    } else if (target && state.importedAdjust && state.importedAdjust[target]) {
+      currentAdjust = F.NotebookMetrics.clampAdjust(state.importedAdjust[target]);
+    } else {
+      currentAdjust = F.NotebookMetrics.defaultAdjust();
+    }
   }
 
   function syncAdjustControls() {
@@ -628,18 +661,34 @@
     currentAdjust = F.NotebookMetrics.clampAdjust(next);
     const target = targetCharacter();
     const record = target ? state.glyphs[target] : null;
-    if (record && !draftStrokes.length) {
-      record.adjust = { dx: currentAdjust.dx, dy: currentAdjust.dy, scale: currentAdjust.scale };
-      scheduleSave();
-      refreshNormalized(target);
-      if (previewTimer) clearTimeout(previewTimer);
-      previewTimer = setTimeout(function () {
-        previewTimer = null;
-        rebuildPreviewFont();
-      }, 250);
+    if (!draftStrokes.length) {
+      if (record) {
+        record.adjust = { dx: currentAdjust.dx, dy: currentAdjust.dy, scale: currentAdjust.scale };
+        scheduleSave();
+        refreshNormalized(target);
+        schedulePreviewFontRebuild();
+      } else if (target && importedFont && importedFont.hasGlyph(target)) {
+        // Imported (base-font) glyphs have no stroke record; keep their tweak
+        // separately and apply it when building the preview/export font.
+        state.importedAdjust[target] = {
+          dx: currentAdjust.dx,
+          dy: currentAdjust.dy,
+          scale: currentAdjust.scale,
+        };
+        scheduleSave();
+        schedulePreviewFontRebuild();
+      }
     }
     redrawCanvas();
     scheduleCorrectionPreview();
+  }
+
+  function schedulePreviewFontRebuild() {
+    if (previewTimer) clearTimeout(previewTimer);
+    previewTimer = setTimeout(function () {
+      previewTimer = null;
+      rebuildPreviewFont();
+    }, 250);
   }
 
   function renderTarget() {
@@ -738,6 +787,9 @@
     els.paragraphInput.value = state.paragraphText;
     els.paragraphName.textContent = state.paragraphName ||
       (state.paragraphText.trim() ? '未命名文段' : '默认常用字清单');
+    els.presetSelect.value = state.paragraphText.trim() === ''
+      ? 'default'
+      : (F.Presets && state.paragraphText === F.Presets.drugs.text ? 'drugs' : 'custom');
     els.strokeWidthInput.value = String(state.strokeWidth);
     els.strokeWidthValue.textContent = String(state.strokeWidth);
     els.previewFontSizeInput.value = String(state.previewFontSize);
@@ -854,6 +906,7 @@
     state.glyphs[target] = record;
     const wasRerecord = sessionIsRerecord;
     resetDraft();
+    if (state.importedAdjust && state.importedAdjust[target]) delete state.importedAdjust[target];
     refreshNormalized(target);
 
     const hasNext = advanceAfterConfirm();
@@ -1108,6 +1161,11 @@
       state.smoothStrength = clampSmoothStrength(parsed.smoothStrength);
       state.canvasScale = clampCanvasScale(parsed.canvasScale);
       state.previewFontSize = clampPreviewFontSize(parsed.previewFontSize);
+      if (parsed.importedAdjust && typeof parsed.importedAdjust === 'object') {
+        for (const key of Object.keys(parsed.importedAdjust)) {
+          state.importedAdjust[key] = F.NotebookMetrics.clampAdjust(parsed.importedAdjust[key]);
+        }
+      }
       state.glyphs = {};
       for (const key of Object.keys(parsed.glyphs)) {
         const record = parsed.glyphs[key];
@@ -1438,7 +1496,7 @@
       return { target: target, glyph: normalizedGlyphs[target], source: 'recorded' };
     }
     if (importedFont) {
-      const imported = importedFont.glyph(target);
+      const imported = adjustedImportedGlyph(target);
       if (imported) {
         return {
           target: target,
@@ -1447,6 +1505,7 @@
             advanceWidth: imported.advanceWidth,
             bounds: contourBounds(imported.contours),
             centroid: null,
+            adjust: imported.adjust || currentAdjust,
           },
           source: 'imported',
         };
@@ -1755,6 +1814,12 @@
       }
     }
 
+    // Starting a new draft (first stroke): write at the natural position, not
+    // offset by any adjust adopted from the previously saved glyph. The old
+    // saved glyph stays as-is until this rewrite is confirmed.
+    if (!draftStrokes.length) {
+      currentAdjust = F.NotebookMetrics.defaultAdjust();
+    }
     activePointerId = event.pointerId;
     activePointerType = event.pointerType;
     currentStroke = { points: [] };
@@ -1903,6 +1968,12 @@
       els.textFileInput.click();
     });
     els.onboardDefault.addEventListener('click', onboardChooseDefault);
+    els.onboardDrugs.addEventListener('click', function () {
+      applyPreset('drugs');
+    });
+    els.presetSelect.addEventListener('change', function () {
+      applyPreset(els.presetSelect.value);
+    });
     els.openFontButton.addEventListener('click', function () {
       els.fontFileInput.click();
     });
@@ -2142,15 +2213,26 @@
     els.onboarding.hidden = true;
   }
 
-  function onboardChooseDefault() {
-    state.paragraphText = '';
-    state.paragraphName = '';
+  function applyPreset(value) {
+    if (value === 'drugs') {
+      state.paragraphText = F.Presets.drugs.text;
+      state.paragraphName = F.Presets.drugs.name;
+    } else if (value === 'default') {
+      state.paragraphText = '';
+      state.paragraphName = '';
+    } else {
+      return;
+    }
     resetDraft();
     resetSessionToFirstMissing();
     saveStateNow();
     renderAll();
     rebuildPreviewFont();
     closeOnboarding();
+  }
+
+  function onboardChooseDefault() {
+    applyPreset('default');
   }
 
   function registerServiceWorker() {

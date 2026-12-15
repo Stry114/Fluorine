@@ -5,6 +5,7 @@
 <pre id="result">running…</pre>
 <script src="../src/models.js"></script>
 <script src="../src/charset.js"></script>
+<script src="../src/presets.js"></script>
 <script src="../src/geometry.js"></script>
 <script src="../src/normalizer.js"></script>
 <script src="../src/font-builder.js"></script>
@@ -82,6 +83,7 @@
     });
     check(nbFont.data.length > 500 && nbFont.glyphCount === 3, 'notebook metrics build a TTF in the browser');
     check(F.DefaultCharset.characters.length === 1083 && F.DefaultCharset.hanzi[0] === '的', 'default common-character list loaded (frequency-ordered hanzi + inline punctuation)');
+    check(F.Presets && F.Presets.drugs.text.split('\n').length === 1156, 'drug-name preset loaded (1156 names)');
 
     const pdfBytes = new Uint8Array(await (await fetch('fixtures/sample.pdf')).arrayBuffer());
     const pdfText = await F.DocumentTextExtractor.extractPDFText(pdfBytes);

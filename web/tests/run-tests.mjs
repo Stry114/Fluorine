@@ -11,7 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
 const fixtures = path.join(here, 'fixtures');
 
-for (const file of ['models.js', 'charset.js', 'geometry.js', 'normalizer.js', 'notebook.js', 'store.js', 'font-builder.js']) {
+for (const file of ['models.js', 'charset.js', 'geometry.js', 'normalizer.js', 'notebook.js', 'store.js', 'presets.js', 'font-builder.js']) {
   const source = fs.readFileSync(path.join(root, 'web', 'src', file), 'utf8');
   vm.runInThisContext(source, { filename: file });
 }
@@ -193,6 +193,14 @@ require(
   JSON.stringify(Fluorine.ParagraphPlanner.uniqueVisibleCharacters(DC.sequence)) === JSON.stringify(DC.characters),
   'default sequence dedups to the charset order'
 );
+
+// Drug-name preset from the pharmacology textbook index.
+const PR = Fluorine.Presets.drugs;
+const drugLines = PR.text.split('\n');
+require(PR.name === '药理学药名全集', 'drug preset name');
+require(drugLines.length === 1156, `drug preset lines ${drugLines.length} != 1156`);
+require(drugLines[0] === 'γ-亚麻酸' && drugLines.includes('阿司匹林'), 'drug preset content');
+require(PR.text.includes('\n') && !PR.text.includes('灰婴综合征'), 'drug preset excludes non-drug term');
 
 // Store compact encoding: points as [x, y, pressure] arrays (no time), 2dp pressure.
 const store = Fluorine.Store;
