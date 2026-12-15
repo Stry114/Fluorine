@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>Fluorine browser smoke</title></head>
+<body>
+<pre id="result">running…</pre>
+<script src="../src/models.js"></script>
+<script src="../src/charset.js"></script>
+<script src="../src/geometry.js"></script>
+<script src="../src/normalizer.js"></script>
+<script src="../src/font-builder.js"></script>
+<script src="../vendor/pdf.min.js"></script>
+<script src="../vendor/pdf.worker.min.js"></script>
+<script src="../src/docx.js"></script>
+<script src="../vendor/opentype.min.js"></script>
+<script src="../src/imported-font.js"></script>
+<script src="../src/notebook.js"></script>
+<script>
+(async function () {
+  const out = [];
+  let failures = 0;
+  const fail = (message) => { failures += 1; out.push('FAIL: ' + message); };
+  const check = (condition, message) => { if (!condition) fail(message); else out.push('ok: ' + message); };
+  try {
+    const F = window.Fluorine;
+    const size = { width: 1, height: 1 };
+    const guide = F.WritingGuide.square(size);
+    const stroke = { points: [
+      { x: guide.x + 0.2 * guide.width, y: guide.y + 0.1 * guide.height, time: 0 },
+      { x: guide.x + 0.8 * guide.width, y: guide.y + 0.9 * guide.height, time: 0.2 },
+      { x: guide.x + 0.2 * guide.width, y: guide.y + 0.9 * guide.height, time: 0.4 },
+      { x: guide.x + 0.8 * guide.width, y: guide.y + 0.1 * guide.height, time: 0.6 },
+    ]};
+    const glyphs = {
+      'A': { character: 'A', strokes: [stroke], trackpadSize: size, updatedAt: new Date().toISOString() },
+      '我': { character: '我', strokes: [stroke], trackpadSize: size, updatedAt: new Date().toISOString() },
+    };
+    const normalized = F.GlyphMetricsNormalizer.normalize('A', [stroke], size, 22);
+    check(normalized && normalized.contours.length > 0, 'normalizer produces contours');
+    check(normalized && Math.abs(normalized.bounds.height - 640) < 3, 'normalized cap height is 640');
+    const font = F.TrueTypeFontBuilder.makeFontData({ document: { version: 1, glyphs }, familyName: 'Fluorine Smoke', now: new Date(1700000000 * 1000) });
+    check(font.data.length > 500, 'font bytes are generated');
+    check(font.glyphCount === 4, 'font has notdef, A, 我 and space');
+    const face = new FontFace('Fluorine Smoke Preview', font.data.buffer.slice(font.data.byteOffset, font.data.byteOffset + font.data.byteLength));
+    await face.load();
+    document.fonts.add(face);
+    check(document.fonts.check('32px "Fluorine Smoke Preview"'), 'FontFace loads generated TTF');
+    document.getElementById('result').dataset.fontLoaded = '1';
+
+    const response = await fetch('fixtures/sample.docx');
+    const docxBytes = new Uint8Array(await response.arrayBuffer());
+    const docxText = await F.DocumentTextExtractor.extractDOCXText(docxBytes);
+    check(docxText === 'Hello 世界\n第二行\tTab', 'DOCX text extraction matches Swift: ' + JSON.stringify(docxText));
+    check(F.DocumentTextExtractor.decodeTextData(new TextEncoder().encode('Hello 世界')) === 'Hello 世界', 'UTF-8 decoding');
+
+    const fontBytes = new Uint8Array(await (await fetch('fixtures/expected.ttf')).arrayBuffer());
+    const imported = F.ImportedFont.parse(fontBytes.buffer, 'expected.ttf');
+    check(imported.familyName === 'Fluorine Test', 'imported font family name: ' + imported.familyName);
+    check(imported.hasGlyph('A') && imported.hasGlyph('我') && imported.hasGlyph(' '), 'imported font maps generated glyphs');
+    check(!imported.hasGlyph('B'), 'imported font reports missing glyph B');
+    const importedA = imported.glyph('A');
+    check(importedA && importedA.contours.length > 0, 'imported A has contours');
+    check(importedA && importedA.advanceWidth === 480, 'imported A advance matches generated font: ' + (importedA && importedA.advanceWidth));
+    check(imported.supportedBMPCharacters().includes('A') && imported.supportedBMPCharacters().includes('我'), 'imported supported BMP characters');
+    const merged = F.TrueTypeFontBuilder.makeFontData({
+      document: { version: 1, glyphs },
+      importedGlyphs: { '我': imported.glyph('我') },
+      familyName: 'Fluorine Merged Smoke',
+      now: new Date(1700000100 * 1000),
+    });
+    check(merged.glyphCount === 4 && merged.data.length > 500, 'merged font builds with imported glyphs');
+
+    // Notebook geometry preserves the written position/size (no auto-correction).
+    const nbStroke = { points: [{ x: 600, y: 200, time: 0 }, { x: 800, y: 200, time: 0.2 }] };
+    const nbGlyph = F.NotebookMetrics.buildGlyph([nbStroke], 28, F.NotebookMetrics.defaultAdjust());
+    check(nbGlyph && nbGlyph.bounds.x > 500, 'notebook keeps off-centre ink where written: x=' + (nbGlyph && nbGlyph.bounds.x));
+    check(nbGlyph && nbGlyph.advanceWidth === Math.round(nbGlyph.bounds.x + nbGlyph.bounds.width), 'notebook advance equals ink right edge (next box starts there)');
+    const nbFont = F.TrueTypeFontBuilder.makeFontData({
+      document: { version: 3, glyphs: { '一': { character: '一', strokes: [nbStroke], adjust: F.NotebookMetrics.defaultAdjust(), updatedAt: new Date().toISOString() } } },
+      normalizedGlyphs: { '一': nbGlyph },
+      familyName: 'Fluorine Notebook Smoke',
+      now: new Date(1700000200 * 1000),
+    });
+    check(nbFont.data.length > 500 && nbFont.glyphCount === 3, 'notebook metrics build a TTF in the browser');
+    check(F.DefaultCharset.characters.length === 1083 && F.DefaultCharset.hanzi[0] === '的', 'default common-character list loaded (frequency-ordered hanzi + inline punctuation)');
+
+    const pdfBytes = new Uint8Array(await (await fetch('fixtures/sample.pdf')).arrayBuffer());
+    const pdfText = await F.DocumentTextExtractor.extractPDFText(pdfBytes);
+    check(pdfText.includes('Hello PDF'), 'PDF text extraction: ' + JSON.stringify(pdfText));
+    const pdfFile = new File([pdfBytes], 'sample.pdf', { type: 'application/pdf' });
+    const viaFile = await F.DocumentTextExtractor.extractTextFromFile(pdfFile);
+    check(viaFile.includes('Hello PDF'), 'extractTextFromFile dispatches PDF');
+  } catch (error) {
+    fail('exception: ' + (error && error.stack ? error.stack : error));
+  }
+  document.getElementById('result').textContent = out.join('\n');
+  document.getElementById('result').dataset.done = '1';
+  document.getElementById('result').dataset.failed = failures ? '1' : '0';
+})();
+</script>
+</body>
+</html>

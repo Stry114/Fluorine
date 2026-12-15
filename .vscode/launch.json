@@ -1,0 +1,44 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Fluorine}",
+            "name": "Debug Fluorine",
+            "target": "Fluorine",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug Fluorine"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Fluorine}",
+            "name": "Release Fluorine",
+            "target": "Fluorine",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release Fluorine"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Fluorine}",
+            "name": "Debug FluorineVerify",
+            "target": "FluorineVerify",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug FluorineVerify"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Fluorine}",
+            "name": "Release FluorineVerify",
+            "target": "FluorineVerify",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release FluorineVerify"
+        }
+    ]
+}

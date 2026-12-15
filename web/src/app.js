@@ -1,0 +1,2211 @@
+/* Fluorine Web — application controller. */
+(function () {
+  'use strict';
+
+  const F = window.Fluorine;
+  const DEFAULT_STROKE_WIDTH = 80;
+  const DEFAULT_PREVIEW_FONT_SIZE = 60;
+  const DEFAULT_SMOOTH_STRENGTH = 50;
+  const EXPORT_SAMPLE_EN = 'The quick brown fox jumps over the lazy dog.';
+  const EXPORT_SAMPLE_ZH = '生活就像海洋，只有意志坚定的人才能到达彼岸。';
+  const TRACKPAD_SIZE = { width: 1, height: 1 };
+
+  const els = {
+    topbar: document.querySelector('.topbar'),
+    openTextButton: document.getElementById('openTextButton'),
+    textFileInput: document.getElementById('textFileInput'),
+    openFontButton: document.getElementById('openFontButton'),
+    fontFileInput: document.getElementById('fontFileInput'),
+    backupButton: document.getElementById('backupButton'),
+    restoreButton: document.getElementById('restoreButton'),
+    restoreInput: document.getElementById('restoreInput'),
+    diagnosticsToggle: document.getElementById('diagnosticsToggle'),
+    exportButton: document.getElementById('exportButton'),
+    exportPage: document.getElementById('exportPage'),
+    exportClose: document.getElementById('exportClose'),
+    exportConfirmButton: document.getElementById('exportConfirmButton'),
+    fillFontButton: document.getElementById('fillFontButton'),
+    fillFontInput: document.getElementById('fillFontInput'),
+    fillFontName: document.getElementById('fillFontName'),
+    exportPreviewEn: document.getElementById('exportPreviewEn'),
+    exportPreviewZh: document.getElementById('exportPreviewZh'),
+    paragraphName: document.getElementById('paragraphName'),
+    paragraphInput: document.getElementById('paragraphInput'),
+    startNextButton: document.getElementById('startNextButton'),
+    rerecordSelectionButton: document.getElementById('rerecordSelectionButton'),
+    recordedStat: document.getElementById('recordedStat'),
+    paragraphPreview: document.getElementById('paragraphPreview'),
+    paragraphPreviewText: document.getElementById('paragraphPreviewText'),
+    baselineRule: document.getElementById('baselineRule'),
+    queueCount: document.getElementById('queueCount'),
+    queueChips: document.getElementById('queueChips'),
+    statusLine: document.getElementById('statusLine'),
+    targetCharacter: document.getElementById('targetCharacter'),
+    targetProgress: document.getElementById('targetProgress'),
+    undoStrokeButton: document.getElementById('undoStrokeButton'),
+    clearStrokesButton: document.getElementById('clearStrokesButton'),
+    resetAllButton: document.getElementById('resetAllButton'),
+    confirmButton: document.getElementById('confirmButton'),
+    writingCanvas: document.getElementById('writingCanvas'),
+    correctionCanvas: document.getElementById('correctionCanvas'),
+    correctionStats: document.getElementById('correctionStats'),
+    lastPointerBadge: document.getElementById('lastPointerBadge'),
+    writingHint: document.getElementById('writingHint'),
+    strokeWidthInput: document.getElementById('strokeWidthInput'),
+    strokeWidthValue: document.getElementById('strokeWidthValue'),
+    previewFontSizeInput: document.getElementById('previewFontSizeInput'),
+    previewFontSizeValue: document.getElementById('previewFontSizeValue'),
+    floatToolbar: document.getElementById('floatToolbar'),
+    ftConfirm: document.getElementById('ftConfirm'),
+    ftUndo: document.getElementById('ftUndo'),
+    ftRewrite: document.getElementById('ftRewrite'),
+    ftUp: document.getElementById('ftUp'),
+    ftDown: document.getElementById('ftDown'),
+    ftLeft: document.getElementById('ftLeft'),
+    ftRight: document.getElementById('ftRight'),
+    ftBigger: document.getElementById('ftBigger'),
+    ftSmaller: document.getElementById('ftSmaller'),
+    penOnlyInput: document.getElementById('penOnlyInput'),
+    smoothInput: document.getElementById('smoothInput'),
+    smoothStrengthInput: document.getElementById('smoothStrengthInput'),
+    smoothStrengthValue: document.getElementById('smoothStrengthValue'),
+    onboarding: document.getElementById('onboarding'),
+    onboardStep1: document.getElementById('onboardStep1'),
+    onboardStep2: document.getElementById('onboardStep2'),
+    onboardContinue: document.getElementById('onboardContinue'),
+    onboardFont: document.getElementById('onboardFont'),
+    onboardFresh: document.getElementById('onboardFresh'),
+    onboardOpenDoc: document.getElementById('onboardOpenDoc'),
+    onboardDefault: document.getElementById('onboardDefault'),
+    importedFontLabel: document.getElementById('importedFontLabel'),
+    removeFontButton: document.getElementById('removeFontButton'),
+    shareButton: document.getElementById('shareButton'),
+    diagPanel: document.getElementById('diagPanel'),
+    diagPointerType: document.getElementById('diagPointerType'),
+    diagPressure: document.getElementById('diagPressure'),
+    diagTilt: document.getElementById('diagTilt'),
+    diagAngles: document.getElementById('diagAngles'),
+    diagCoalesced: document.getElementById('diagCoalesced'),
+    diagRate: document.getElementById('diagRate'),
+    diagHover: document.getElementById('diagHover'),
+    diagTouchType: document.getElementById('diagTouchType'),
+    toast: document.getElementById('toast'),
+  };
+
+  const canvas = els.writingCanvas;
+  const ctx = canvas.getContext('2d');
+  const canvasMetrics = { width: 0, height: 0, dpr: 1 };
+  const correctionCanvas = els.correctionCanvas;
+  const correctionCtx = correctionCanvas.getContext('2d');
+  const correctionMetrics = { width: 0, height: 0, dpr: 1 };
+  // Notebook strip geometry in CSS pixels, recomputed on layout changes.
+  let notebook = { width: 0, height: 0, cellSize: 0, cellLeft: 0, baselineY: 0, padTop: 0 };
+  let previewFontFamily = '';
+  let currentAdjust = F.NotebookMetrics.defaultAdjust();
+  let lastAdjustTarget = null;
+
+  function defaultState() {
+    return {
+      version: 3,
+      paragraphText: '',
+      paragraphName: '',
+      glyphs: {},
+      strokeWidth: DEFAULT_STROKE_WIDTH,
+      penOnly: true,
+      smoothStroke: true,
+      smoothStrength: DEFAULT_SMOOTH_STRENGTH,
+      canvasScale: 0.5,
+      previewFontSize: DEFAULT_PREVIEW_FONT_SIZE,
+    };
+  }
+
+  // Version 1 stored canvas coordinates top-down, which made glyphs appear
+  // vertically flipped in the generated font. Version 2 stores font-space
+  // coordinates (y up); old backups/stored state are flipped once on load.
+  function flipStoredGlyphY(glyph) {
+    const guide = F.WritingGuide.square(glyph.trackpadSize || TRACKPAD_SIZE);
+    for (const stroke of glyph.strokes) {
+      for (const point of stroke.points) {
+        if (Number.isFinite(point.y)) {
+          point.y = guide.y + (guide.height - (point.y - guide.y));
+        }
+      }
+    }
+  }
+
+  function clampStrokeWidth(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return DEFAULT_STROKE_WIDTH;
+    return Math.min(100, Math.max(20, number));
+  }
+
+  function clampCanvasScale(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return 0.5;
+    return Math.min(1, Math.max(0.2, number));
+  }
+
+  function clampPreviewFontSize(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return DEFAULT_PREVIEW_FONT_SIZE;
+    return Math.min(96, Math.max(16, Math.round(number)));
+  }
+
+  function clampSmoothStrength(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return DEFAULT_SMOOTH_STRENGTH;
+    return Math.min(90, Math.max(0, Math.round(number)));
+  }
+
+  function buildState(parsed) {
+    try {
+      if (!parsed || typeof parsed !== 'object') return defaultState();
+      const sourceVersion = Number(parsed.version) || 1;
+      const loaded = defaultState();
+      if (typeof parsed.paragraphText === 'string') loaded.paragraphText = parsed.paragraphText;
+      if (typeof parsed.paragraphName === 'string') loaded.paragraphName = parsed.paragraphName;
+      if (parsed.glyphs && typeof parsed.glyphs === 'object') {
+        for (const key of Object.keys(parsed.glyphs)) {
+          const record = parsed.glyphs[key];
+          if (!record || typeof record !== 'object') continue;
+          if (!Array.isArray(record.strokes) || !record.strokes.length) continue;
+          const validStrokes = record.strokes.filter(function (stroke) {
+            return stroke && Array.isArray(stroke.points) && stroke.points.length > 0 &&
+              stroke.points.every(function (point) {
+                return point && Number.isFinite(point.x) && Number.isFinite(point.y);
+              });
+          });
+          if (!validStrokes.length) continue;
+          loaded.glyphs[key] = {
+            character: typeof record.character === 'string' ? record.character : key,
+            strokes: validStrokes,
+            trackpadSize: record.trackpadSize &&
+              Number.isFinite(record.trackpadSize.width) &&
+              Number.isFinite(record.trackpadSize.height)
+              ? { width: record.trackpadSize.width, height: record.trackpadSize.height }
+              : TRACKPAD_SIZE,
+            adjust: F.NotebookMetrics.clampAdjust(record.adjust),
+            updatedAt: typeof record.updatedAt === 'string'
+              ? record.updatedAt
+              : new Date().toISOString(),
+          };
+        }
+      }
+      loaded.strokeWidth = clampStrokeWidth(parsed.strokeWidth);
+      loaded.penOnly = parsed.penOnly !== false;
+      loaded.smoothStroke = parsed.smoothStroke !== false;
+      loaded.smoothStrength = clampSmoothStrength(parsed.smoothStrength);
+      loaded.canvasScale = clampCanvasScale(parsed.canvasScale);
+      loaded.previewFontSize = clampPreviewFontSize(parsed.previewFontSize);
+      if (sourceVersion < 3) {
+        for (const key of Object.keys(loaded.glyphs)) {
+          const glyph = loaded.glyphs[key];
+          if (sourceVersion < 2) flipStoredGlyphY(glyph);
+          glyph.strokes = F.NotebookMetrics.migrateGuideStrokes(glyph.strokes, glyph.trackpadSize);
+          delete glyph.trackpadSize;
+        }
+        loaded.version = 3;
+      }
+      return loaded;
+    } catch (error) {
+      return defaultState();
+    }
+  }
+
+  let state = defaultState();
+  let normalizedGlyphs = {};
+  let importedFont = null;
+  let previewFace = null;
+  let previewGeneration = 0;
+
+  // Position-faithful editing: editIndex is the exact occurrence being edited.
+  let editIndex = -1;
+  let sessionPositions = null;
+  let sessionCursor = 0;
+  let sessionIsRerecord = false;
+
+  let draftStrokes = [];
+  let currentStroke = null;
+  let smoothLast = null;
+  let exportFillMode = 'blank';
+  let exportFillFont = null;
+  let exportFillFamily = '';
+  let exportFillFace = null;
+  let exportFillGeneration = 0;
+  let activePointerId = null;
+  let activePointerType = null;
+  let lastExportFile = null;
+  let lastPreviewSelection = '';
+
+  let normalizeTimer = null;
+  let previewTimer = null;
+  let saveTimer = null;
+  let toastTimer = null;
+  let correctionFrame = null;
+
+  function toast(message, isError) {
+    els.toast.textContent = message;
+    els.toast.classList.add('is-visible');
+    els.toast.classList.toggle('is-error', Boolean(isError));
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      els.toast.classList.remove('is-visible');
+    }, 2600);
+  }
+
+  function setStatus(message) {
+    els.statusLine.textContent = message || '';
+  }
+
+  function hasGlyph(character) {
+    const record = state.glyphs[character];
+    if (record && record.strokes && record.strokes.length) return true;
+    return Boolean(importedFont && importedFont.hasGlyph(character));
+  }
+
+  function hasAnyGlyph() {
+    return characterCount() > 0 || Boolean(importedFont);
+  }
+
+  function importedGlyphsForFont() {
+    if (!importedFont) return {};
+    const keep = new Set([' ']);
+    for (const character of uniqueVisibleCharacters(sourceText())) keep.add(character);
+    for (const character of Object.keys(state.glyphs)) keep.add(character);
+    for (const character of F.GlyphCatalog.defaultCharacters) keep.add(character);
+    const supported = importedFont.supportedBMPCharacters();
+    if (supported.length <= 1024) {
+      for (const character of supported) keep.add(character);
+    }
+    const result = {};
+    for (const character of keep) {
+      const recorded = state.glyphs[character];
+      if (recorded && recorded.strokes && recorded.strokes.length) continue;
+      const glyph = importedFont.glyph(character);
+      if (glyph) result[character] = glyph;
+    }
+    return result;
+  }
+
+  // When no document is open, fall back to the built-in common-character list
+  // (digits + letters + symbols + frequency-ordered hanzi) as the input sequence.
+  function sourceText() {
+    return state.paragraphText.trim() ? state.paragraphText : F.DefaultCharset.sequence;
+  }
+
+  function missingCharacters() {
+    return F.ParagraphPlanner.missingCharacters(sourceText(), hasGlyph);
+  }
+
+  function uniqueVisibleCharacters(text) {
+    return F.ParagraphPlanner.uniqueVisibleCharacters(text);
+  }
+
+  function sourceChars() {
+    return Array.from(sourceText());
+  }
+
+  function targetCharacter() {
+    const chars = sourceChars();
+    if (editIndex >= 0 && editIndex < chars.length) return chars[editIndex];
+    return null;
+  }
+
+  function isVisibleSingle(ch) {
+    const cp = ch.codePointAt(0);
+    return F.isSingleScalar(ch) && cp >= 0x20 && cp <= 0xffff && !F.isWhitespaceOrNewline(cp);
+  }
+
+  function nextUnrecordedFrom(start, wrap) {
+    const chars = sourceChars();
+    const n = chars.length;
+    for (let i = Math.max(0, start); i < n; i += 1) {
+      if (isVisibleSingle(chars[i]) && !hasGlyph(chars[i])) return i;
+    }
+    if (wrap) {
+      for (let i = 0; i < Math.min(Math.max(0, start), n); i += 1) {
+        if (isVisibleSingle(chars[i]) && !hasGlyph(chars[i])) return i;
+      }
+    }
+    return -1;
+  }
+
+  function firstOccurrence(character, from) {
+    const chars = sourceChars();
+    const start = Math.max(0, from || 0);
+    for (let i = start; i < chars.length; i += 1) if (chars[i] === character) return i;
+    for (let i = 0; i < start; i += 1) if (chars[i] === character) return i;
+    return -1;
+  }
+
+  function firstUnrecordedOccurrence(character) {
+    const chars = sourceChars();
+    for (let i = 0; i < chars.length; i += 1) {
+      if (chars[i] === character && !hasGlyph(character)) return i;
+    }
+    return -1;
+  }
+
+  function resetSessionToFirstMissing() {
+    sessionPositions = null;
+    sessionCursor = 0;
+    sessionIsRerecord = false;
+    editIndex = nextUnrecordedFrom(0, false);
+  }
+
+  function characterCount() {
+    return Object.keys(state.glyphs).length;
+  }
+
+  async function saveStateNow() {
+    const result = await F.Store.save(state);
+    if (!result.ok) {
+      toast('本地保存失败（存储配额已满）：请导出备份 JSON 或清理浏览器站点数据。' +
+        (result.error && result.error.message ? ' ' + result.error.message : ''), true);
+    }
+    return result.ok;
+  }
+
+  function scheduleSave() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      saveTimer = null;
+      saveStateNow();
+    }, 250);
+  }
+
+  function buildMetricsFor(key) {
+    const record = state.glyphs[key];
+    if (!record || !record.strokes || !record.strokes.length) return null;
+    try {
+      // Notebook geometry preserves the written position/size; no auto-correction.
+      return F.NotebookMetrics.buildGlyph(record.strokes, state.strokeWidth, record.adjust);
+    } catch (error) {
+      console.warn('notebook metrics failed for', key, error);
+      return null;
+    }
+  }
+
+  function refreshNormalized(onlyKey) {
+    if (onlyKey) {
+      const metrics = buildMetricsFor(onlyKey);
+      if (metrics) normalizedGlyphs[onlyKey] = metrics;
+      return;
+    }
+    const next = {};
+    for (const key of Object.keys(state.glyphs)) {
+      const metrics = buildMetricsFor(key);
+      if (metrics) next[key] = metrics;
+    }
+    normalizedGlyphs = next;
+  }
+
+  const PREVIEW_FALLBACK_FONT = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+
+  function applyPreviewFontFamily(family) {
+    previewFontFamily = family ? '"' + family + '", ' + PREVIEW_FALLBACK_FONT : '';
+    els.paragraphPreview.style.fontFamily = previewFontFamily;
+    updateCanvasSize();
+    renderExportPreviews();
+  }
+
+  function applyPreviewFontSize() {
+    els.paragraphPreview.style.fontSize = state.previewFontSize + 'px';
+  }
+
+  function clearPreviewFace() {
+    previewGeneration += 1;
+    if (previewFace) {
+      try {
+        document.fonts.delete(previewFace);
+      } catch (error) {
+        // Ignore removal failures.
+      }
+      previewFace = null;
+    }
+    applyPreviewFontFamily(null);
+  }
+
+  function rebuildPreviewFont() {
+    if (previewTimer) {
+      clearTimeout(previewTimer);
+      previewTimer = null;
+    }
+    const generation = ++previewGeneration;
+
+    if (!hasAnyGlyph()) {
+      clearPreviewFace();
+      renderParagraphPreview();
+      return;
+    }
+
+    refreshNormalized();
+
+    let font;
+    try {
+      font = F.TrueTypeFontBuilder.makeFontData({
+        document: { version: 1, glyphs: state.glyphs },
+        importedGlyphs: importedGlyphsForFont(),
+        normalizedGlyphs: normalizedGlyphs,
+        familyName: 'Fluorine Preview ' + generation,
+        now: new Date(),
+      });
+    } catch (error) {
+      clearPreviewFace();
+      setStatus('预览字体生成失败：' + (error && error.message ? error.message : error));
+      renderParagraphPreview();
+      return;
+    }
+
+    const family = font.familyName;
+    let face;
+    try {
+      const buffer = font.data.buffer.slice(
+        font.data.byteOffset,
+        font.data.byteOffset + font.data.byteLength
+      );
+      face = new FontFace(family, buffer);
+    } catch (error) {
+      setStatus('浏览器不支持字体预览：' + (error && error.message ? error.message : error));
+      return;
+    }
+
+    face.load().then(function (loadedFace) {
+      if (generation !== previewGeneration) return;
+      try {
+        document.fonts.add(loadedFace);
+      } catch (error) {
+        // A face that fails to add cannot be used for preview.
+      }
+      if (previewFace) {
+        try {
+          document.fonts.delete(previewFace);
+        } catch (error) {
+          // Ignore.
+        }
+      }
+      previewFace = loadedFace;
+      applyPreviewFontFamily(family);
+    }).catch(function (error) {
+      if (generation !== previewGeneration) return;
+      console.warn('preview font failed to load', error);
+      setStatus('预览字体加载失败，段落仍显示系统回退字形。');
+    });
+  }
+
+  function renderParagraphPreview() {
+    const preview = els.paragraphPreviewText;
+    preview.textContent = '';
+    const text = sourceText();
+
+    if (!text.trim()) {
+      const placeholder = document.createElement('div');
+      placeholder.className = 'preview-placeholder';
+      placeholder.textContent = '打开或输入文段后，这里会用你写好的字形实时排版，并直接在方框内书写。';
+      preview.appendChild(placeholder);
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    const chars = Array.from(text);
+    for (let position = 0; position < chars.length; position += 1) {
+      const character = chars[position];
+      const codePoint = character.codePointAt(0);
+      const isWhitespace = F.isWhitespaceOrNewline(codePoint);
+      if (isWhitespace) {
+        fragment.appendChild(document.createTextNode(character));
+        continue;
+      }
+      if (codePoint > 0xffff) {
+        // ParagraphPlanner ignores non-BMP characters; keep them as plain text.
+        fragment.appendChild(document.createTextNode(character));
+        continue;
+      }
+      const span = document.createElement('span');
+      span.className = 'preview-char';
+      const recorded = hasGlyph(character);
+      if (!recorded) span.classList.add('missing');
+      const isTarget = position === editIndex && codePoint <= 0xffff;
+      if (isTarget) {
+        span.classList.add('is-target');
+      }
+      span.dataset.character = character;
+      span.dataset.index = String(position);
+      // The target renders as a normal character (same style, natural advance);
+      // the overlay box only marks its position.
+      span.textContent = character;
+      span.title = recorded ? '点击重新录入“' + character + '”' : '点击录入“' + character + '”';
+      fragment.appendChild(span);
+      if (isTarget) {
+        // Zero-size inline-block whose bottom edge sits on the line baseline.
+        const probe = document.createElement('i');
+        probe.className = 'baseline-probe';
+        probe.setAttribute('aria-hidden', 'true');
+        fragment.appendChild(probe);
+      }
+    }
+    preview.appendChild(fragment);
+    markEditLine();
+  }
+
+  // Gray out every character on the line that contains the editing target.
+  function markEditLine() {
+    const spans = Array.from(els.paragraphPreviewText.querySelectorAll('.preview-char'));
+    for (const span of spans) span.classList.remove('edit-line');
+    const target = spans.find(function (s) { return s.classList.contains('is-target'); });
+    if (!target) return;
+    const lineTop = target.offsetTop;
+    for (const span of spans) {
+      if (span.offsetTop === lineTop) span.classList.add('edit-line');
+    }
+  }
+
+  function renderQueue() {
+    const missing = missingCharacters();
+    const displayed = missing;
+    els.queueChips.textContent = '';
+    els.queueCount.textContent = missing.length
+      ? missing.length + ' 个待录入'
+      : (sourceText().trim() ? '全部已录入' : '');
+
+    if (!displayed.length) {
+      const empty = document.createElement('span');
+      empty.className = 'queue-empty';
+      empty.textContent = sourceText().trim()
+        ? '文段中的字符都已录入。可在段落预览中选中文字重新录入。'
+        : '先输入或打开一个文段。';
+      els.queueChips.appendChild(empty);
+      return;
+    }
+
+    const current = targetCharacter();
+    displayed.forEach(function (character, index) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'queue-chip';
+      button.textContent = character;
+      button.title = '选择“' + character + '”';
+      if (character === current) {
+        button.classList.add('is-current');
+      }
+      if (hasGlyph(character)) button.classList.add('is-recorded');
+      button.addEventListener('click', function () {
+        selectCharacter(character);
+      });
+      els.queueChips.appendChild(button);
+    });
+  }
+
+  // When the target character changes, adopt its saved fine-tuning (or reset).
+  function adoptTargetAdjust() {
+    const target = targetCharacter();
+    if (target === lastAdjustTarget) return;
+    lastAdjustTarget = target;
+    const record = target ? state.glyphs[target] : null;
+    currentAdjust = record && record.adjust
+      ? F.NotebookMetrics.clampAdjust(record.adjust)
+      : F.NotebookMetrics.defaultAdjust();
+  }
+
+  function syncAdjustControls() {
+    const disabled = !targetCharacter();
+    for (const btn of [els.ftUp, els.ftDown, els.ftLeft, els.ftRight, els.ftBigger, els.ftSmaller]) {
+      btn.disabled = disabled;
+    }
+  }
+
+  // Six discrete nudges: up / down / left / right / enlarge / shrink.
+  function nudgeAdjust(kind) {
+    const step = 20;
+    const scaleStep = 0.05;
+    const next = { dx: currentAdjust.dx, dy: currentAdjust.dy, scale: currentAdjust.scale };
+    if (kind === 'up') next.dy += step;
+    else if (kind === 'down') next.dy -= step;
+    else if (kind === 'left') next.dx -= step;
+    else if (kind === 'right') next.dx += step;
+    else if (kind === 'bigger') next.scale += scaleStep;
+    else if (kind === 'smaller') next.scale -= scaleStep;
+    currentAdjust = F.NotebookMetrics.clampAdjust(next);
+    const target = targetCharacter();
+    const record = target ? state.glyphs[target] : null;
+    if (record && !draftStrokes.length) {
+      record.adjust = { dx: currentAdjust.dx, dy: currentAdjust.dy, scale: currentAdjust.scale };
+      scheduleSave();
+      refreshNormalized(target);
+      if (previewTimer) clearTimeout(previewTimer);
+      previewTimer = setTimeout(function () {
+        previewTimer = null;
+        rebuildPreviewFont();
+      }, 250);
+    }
+    redrawCanvas();
+    scheduleCorrectionPreview();
+  }
+
+  function renderTarget() {
+    const target = targetCharacter();
+    els.targetCharacter.textContent = target || '—';
+    els.targetCharacter.classList.toggle('is-empty', !target);
+    if (target) {
+      const kind = sessionIsRerecord ? '重新录入' : '录入';
+      els.targetProgress.textContent = kind + ' · 第 ' + (editIndex + 1) + ' 字 · 剩余 ' +
+        missingCharacters().length;
+    } else {
+      els.targetProgress.textContent = sourceText().trim()
+        ? '点击段落中的字重新录入'
+        : '先输入或打开一个文段';
+    }
+    adoptTargetAdjust();
+    syncAdjustControls();
+    // Target switching should stay cheap: only move the target marker + probe,
+    // the edit-line tint and the queue highlight (never rebuild the whole text).
+    updateTargetMarks();
+    updateQueueCurrent();
+    updateCanvasSize();
+    scheduleCorrectionPreview();
+  }
+
+  function updateTargetMarks() {
+    const spans = Array.from(els.paragraphPreviewText.querySelectorAll('.preview-char'));
+    for (const span of spans) span.classList.remove('is-target');
+    const target = spans.find(function (span) {
+      return Number(span.dataset.index) === editIndex;
+    });
+    let probe = els.paragraphPreviewText.querySelector('.baseline-probe');
+    if (!target) {
+      if (probe) probe.style.display = 'none';
+    } else {
+      target.classList.add('is-target');
+      if (!probe) {
+        probe = document.createElement('i');
+        probe.className = 'baseline-probe';
+        probe.setAttribute('aria-hidden', 'true');
+        els.paragraphPreviewText.appendChild(probe);
+      }
+      probe.style.display = '';
+      target.parentNode.insertBefore(probe, target.nextSibling);
+    }
+    markEditLine();
+  }
+
+  function updateQueueCurrent() {
+    const current = targetCharacter();
+    const buttons = els.queueChips.querySelectorAll('.queue-chip');
+    for (const button of buttons) {
+      button.classList.toggle('is-current', button.textContent === current);
+    }
+  }
+
+  function renderStats() {
+    const unique = uniqueVisibleCharacters(sourceText());
+    const recorded = unique.filter(hasGlyph).length;
+    els.recordedStat.textContent = '已录入 ' + characterCount() + ' 个字符' +
+      (unique.length ? ' · 文段 ' + recorded + ' / ' + unique.length : '');
+    if (importedFont) {
+      els.importedFontLabel.hidden = false;
+      els.importedFontLabel.textContent = '底稿：' + importedFont.familyName;
+      els.importedFontLabel.title = importedFont.fileName || importedFont.familyName;
+    } else {
+      els.importedFontLabel.hidden = true;
+      els.importedFontLabel.textContent = '';
+      els.importedFontLabel.title = '';
+    }
+    els.removeFontButton.hidden = !importedFont;
+    els.exportButton.disabled = !hasAnyGlyph();
+    els.shareButton.hidden = !lastExportFile;
+  }
+
+  function updateButtons() {
+    const target = targetCharacter();
+    const hasStrokes = draftStrokes.length > 0;
+    els.confirmButton.disabled = !target || !hasStrokes;
+    els.undoStrokeButton.disabled = !hasStrokes;
+    els.clearStrokesButton.disabled = !hasStrokes;
+    els.ftConfirm.disabled = els.confirmButton.disabled;
+    els.ftUndo.disabled = els.undoStrokeButton.disabled;
+    els.ftRewrite.disabled = els.clearStrokesButton.disabled;
+    for (const btn of [els.ftUp, els.ftDown, els.ftLeft, els.ftRight, els.ftBigger, els.ftSmaller]) {
+      btn.disabled = !target;
+    }
+    els.startNextButton.disabled = missingCharacters().length === 0;
+    els.rerecordSelectionButton.disabled = !sourceText().trim();
+    els.exportButton.disabled = !hasAnyGlyph();
+    els.resetAllButton.disabled = characterCount() === 0 && draftStrokes.length === 0;
+    els.shareButton.hidden = !lastExportFile;
+  }
+
+  function renderAll() {
+    els.paragraphInput.value = state.paragraphText;
+    els.paragraphName.textContent = state.paragraphName ||
+      (state.paragraphText.trim() ? '未命名文段' : '默认常用字清单');
+    els.strokeWidthInput.value = String(state.strokeWidth);
+    els.strokeWidthValue.textContent = String(state.strokeWidth);
+    els.previewFontSizeInput.value = String(state.previewFontSize);
+    els.previewFontSizeValue.textContent = state.previewFontSize + 'px';
+    applyPreviewFontSize();
+    els.penOnlyInput.checked = state.penOnly !== false;
+    els.smoothInput.checked = state.smoothStroke !== false;
+    els.smoothStrengthInput.value = String(state.smoothStrength);
+    els.smoothStrengthValue.textContent = state.smoothStrength + '%';
+    renderParagraphPreview();
+    renderTarget();
+    renderQueue();
+    renderStats();
+    updateButtons();
+    redrawCanvas();
+    renderExportPreviews();
+  }
+
+  function resetDraft() {
+    draftStrokes = [];
+    currentStroke = null;
+    smoothLast = null;
+    activePointerId = null;
+    activePointerType = null;
+  }
+
+  function setEditPosition(index, options) {
+    if (index < 0) return false;
+    if (
+      draftStrokes.length &&
+      !(options && options.force) &&
+      !window.confirm('切换字符会清空尚未确认的笔迹，继续吗？')
+    ) {
+      return false;
+    }
+    editIndex = index;
+    sessionPositions = (options && options.positions) || null;
+    sessionCursor = 0;
+    sessionIsRerecord = Boolean(options && options.rerecord);
+    resetDraft();
+    renderTarget();
+    updateButtons();
+    redrawCanvas();
+    return true;
+  }
+
+  function selectPosition(index) {
+    const chars = sourceChars();
+    if (index < 0 || index >= chars.length) return;
+    setEditPosition(index, { rerecord: hasGlyph(chars[index]) });
+  }
+
+  function selectCharacter(character) {
+    const chars = sourceChars();
+    let index = -1;
+    for (let i = Math.max(0, editIndex); i < chars.length; i += 1) {
+      if (chars[i] === character && !hasGlyph(character)) { index = i; break; }
+    }
+    if (index < 0) index = firstUnrecordedOccurrence(character);
+    if (index < 0) index = firstOccurrence(character, 0);
+    if (index < 0) return;
+    setEditPosition(index, { rerecord: hasGlyph(character) });
+  }
+
+  // Advance forward in reading order (never jump back to a first occurrence).
+  function advanceAfterConfirm() {
+    if (sessionPositions && sessionCursor < sessionPositions.length - 1) {
+      sessionCursor += 1;
+      editIndex = sessionPositions[sessionCursor];
+      return true;
+    }
+    sessionPositions = null;
+    sessionIsRerecord = false;
+    const next = nextUnrecordedFrom(editIndex + 1, true);
+    if (next >= 0) {
+      editIndex = next;
+      return true;
+    }
+    editIndex = -1;
+    return false;
+  }
+
+  function strokeToStored(rawStroke) {
+    return {
+      points: rawStroke.points.map(function (point) {
+        return {
+          // Points are already captured in font space (cell left = 0, baseline = 0).
+          x: point.x,
+          y: point.y,
+          time: point.time,
+          pressure: point.pressure,
+        };
+      }),
+    };
+  }
+
+  function confirmCurrentGlyph() {
+    const target = targetCharacter();
+    if (!target) {
+      toast('请先选择要录入的字符。', true);
+      return;
+    }
+    if (!draftStrokes.length) {
+      toast('还没有笔迹。请先用 Apple Pencil 写一个字符。', true);
+      return;
+    }
+
+    const record = {
+      character: target,
+      strokes: draftStrokes.map(strokeToStored),
+      adjust: F.NotebookMetrics.clampAdjust(currentAdjust),
+      updatedAt: new Date().toISOString(),
+    };
+    state.glyphs[target] = record;
+    const wasRerecord = sessionIsRerecord;
+    resetDraft();
+    refreshNormalized(target);
+
+    const hasNext = advanceAfterConfirm();
+    const next = targetCharacter();
+    saveStateNow();
+    renderAll();
+    rebuildPreviewFont();
+
+    if (hasNext) {
+      setStatus('“' + target + '”已按书写原样保存。继续录入“' + next + '”（' +
+        '第 ' + (editIndex + 1) + ' 字）。');
+    } else if (wasRerecord) {
+      setStatus('所选文字已重新录入并按书写原样保存。');
+    } else {
+      const remaining = missingCharacters().length;
+      setStatus(remaining
+        ? '“' + target + '”已按书写原样保存。还有 ' + remaining + ' 个未录入字符。'
+        : '队列已完成，所有字形均已按书写原样保存。');
+    }
+  }
+
+  function undoStroke() {
+    if (!draftStrokes.length) return;
+    draftStrokes.pop();
+    redrawCanvas();
+    updateButtons();
+  }
+
+  function clearStrokes() {
+    if (!draftStrokes.length) return;
+    resetDraft();
+    redrawCanvas();
+    updateButtons();
+  }
+
+  function resetAllProgress() {
+    if (!characterCount() && !draftStrokes.length) {
+      toast('当前没有可放弃的草稿。');
+      return;
+    }
+    const queueChars = uniqueVisibleCharacters(sourceText());
+    const message = '将放弃全部草稿：清除 ' + characterCount() +
+      ' 个已录入的手写字符和当前未确认笔迹' +
+      (queueChars.length ? '，并从文段开头重新录入 ' + queueChars.length + ' 个字符' : '') +
+      '。\n导入的底稿字体不会被删除。\n\n建议先点“备份 JSON”保存当前进度。继续吗？';
+    if (!window.confirm(message)) return;
+
+    state.glyphs = {};
+    resetDraft();
+    resetSessionToFirstMissing();
+    lastExportFile = null;
+    refreshNormalized();
+    saveStateNow();
+    renderAll();
+    rebuildPreviewFont();
+    if (queueChars.length) {
+      setStatus('已放弃草稿，从头开始重录文段中的 ' + queueChars.length + ' 个字符。');
+      toast('已放弃草稿，开始全部重录');
+    } else {
+      setStatus('已放弃草稿：全部手写字符已清除。');
+      toast('已放弃草稿');
+    }
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.rel = 'noopener';
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 30000);
+  }
+
+  function buildExportImportedGlyphs() {
+    const glyphs = importedGlyphsForFont();
+    if (exportFillMode !== 'handwrite' || !exportFillFont) return glyphs;
+    const needed = uniqueVisibleCharacters(sourceText())
+      .concat(F.DefaultCharset.characters)
+      .concat(uniqueVisibleCharacters(EXPORT_SAMPLE_EN))
+      .concat(uniqueVisibleCharacters(EXPORT_SAMPLE_ZH));
+    const seen = new Set();
+    for (const ch of needed) {
+      if (seen.has(ch)) continue;
+      seen.add(ch);
+      if (hasGlyph(ch) || glyphs[ch]) continue;
+      const glyph = exportFillFont.glyph(ch);
+      if (glyph) glyphs[ch] = glyph;
+    }
+    return glyphs;
+  }
+
+  function renderExportPreview(container, text) {
+    container.textContent = '';
+    const recordedFont = previewFontFamily || PREVIEW_FALLBACK_FONT;
+    const fillStack = exportFillFamily
+      ? '"' + exportFillFamily + '", ' + PREVIEW_FALLBACK_FONT
+      : PREVIEW_FALLBACK_FONT;
+    for (const character of Array.from(text)) {
+      if (F.isWhitespaceOrNewline(character.codePointAt(0))) {
+        container.appendChild(document.createTextNode(character));
+        continue;
+      }
+      const span = document.createElement('span');
+      span.textContent = character;
+      if (hasGlyph(character)) {
+        span.style.fontFamily = recordedFont;
+      } else if (exportFillMode === 'default') {
+        span.style.fontFamily = PREVIEW_FALLBACK_FONT;
+      } else if (exportFillMode === 'handwrite') {
+        span.style.fontFamily = fillStack;
+      } else {
+        span.style.color = 'transparent';
+      }
+      container.appendChild(span);
+    }
+  }
+
+  function renderExportPreviews() {
+    if (!els.exportPage || els.exportPage.hidden) return;
+    renderExportPreview(els.exportPreviewEn, EXPORT_SAMPLE_EN);
+    renderExportPreview(els.exportPreviewZh, EXPORT_SAMPLE_ZH);
+    els.fillFontName.textContent = exportFillFont
+      ? exportFillFont.familyName + '（' + exportFillFont.supportedBMPCharacters().length + ' 字）'
+      : '未选择';
+  }
+
+  function openExportPage() {
+    els.exportPage.hidden = false;
+    renderExportPreviews();
+  }
+
+  function closeExportPage() {
+    els.exportPage.hidden = true;
+  }
+
+  function handleFillFontFile(file) {
+    if (!file) return;
+    file.arrayBuffer().then(function (buffer) {
+      const font = F.ImportedFont.parse(buffer, file.name);
+      exportFillFont = font;
+      const generation = ++exportFillGeneration;
+      const family = 'Fluorine Fill ' + generation;
+      try {
+        const face = new FontFace(family, buffer.slice(0));
+        return face.load().then(function (loaded) {
+          if (generation !== exportFillGeneration) return;
+          if (exportFillFace) {
+            try { document.fonts.delete(exportFillFace); } catch (error) { /* ignore */ }
+          }
+          document.fonts.add(loaded);
+          exportFillFace = loaded;
+          exportFillFamily = family;
+          renderExportPreviews();
+        }).catch(function () {
+          exportFillFamily = '';
+          renderExportPreviews();
+        });
+      } catch (error) {
+        exportFillFamily = '';
+        renderExportPreviews();
+        return undefined;
+      }
+    }).catch(function (error) {
+      toast('读取补全字体失败：' + (error && error.message ? error.message : error), true);
+    });
+  }
+
+  function exportFont() {
+    if (!hasAnyGlyph() && !(exportFillMode === 'handwrite' && exportFillFont)) {
+      toast('还没有可导出的字形。先录入几个字符。', true);
+      return;
+    }
+    refreshNormalized();
+    let font;
+    try {
+      font = F.TrueTypeFontBuilder.makeFontData({
+        document: { version: 1, glyphs: state.glyphs },
+        importedGlyphs: buildExportImportedGlyphs(),
+        normalizedGlyphs: normalizedGlyphs,
+        familyName: 'Fluorine Hand',
+        now: new Date(),
+      });
+    } catch (error) {
+      toast('导出失败：' + (error && error.message ? error.message : error), true);
+      return;
+    }
+    const blob = new Blob([font.data], { type: 'font/ttf' });
+    const filename = 'Fluorine-Hand.ttf';
+    downloadBlob(blob, filename);
+    try {
+      lastExportFile = new File([blob], filename, { type: 'font/ttf' });
+    } catch (error) {
+      lastExportFile = null;
+    }
+    renderStats();
+    updateButtons();
+    setStatus('已导出 ' + filename + '（' + font.glyphCount + ' 个字形，' +
+      (font.data.length / 1024).toFixed(1) + ' KB）。可在“文件”App 的下载目录中找到并安装。');
+    toast('已导出 ' + filename);
+  }
+
+  async function shareFont() {
+    if (!lastExportFile) return;
+    if (navigator.canShare && !navigator.canShare({ files: [lastExportFile] })) {
+      toast('此浏览器不支持分享文件。', true);
+      return;
+    }
+    try {
+      await navigator.share({
+        files: [lastExportFile],
+        title: 'Fluorine Hand',
+        text: '用 Fluorine Web 生成的手写字体',
+      });
+    } catch (error) {
+      if (error && error.name === 'AbortError') return;
+      toast('分享失败：' + (error && error.message ? error.message : error), true);
+    }
+  }
+
+  function backupJSON() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const now = new Date();
+    const pad = function (value) { return String(value).padStart(2, '0'); };
+    const stamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) +
+      '-' + pad(now.getHours()) + pad(now.getMinutes());
+    downloadBlob(blob, 'fluorine-backup-' + stamp + '.json');
+    toast('已导出笔迹备份 JSON');
+  }
+
+  async function restoreJSON(file) {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== 'object') throw new Error('文件格式不正确');
+      if (typeof parsed.paragraphText !== 'string' || !parsed.glyphs || typeof parsed.glyphs !== 'object') {
+        throw new Error('不是 Fluorine Web 备份文件');
+      }
+      const previous = state;
+      state = defaultState();
+      const sourceVersion = Number(parsed.version) || 1;
+      state.paragraphText = parsed.paragraphText;
+      state.paragraphName = typeof parsed.paragraphName === 'string' ? parsed.paragraphName : '';
+      state.strokeWidth = clampStrokeWidth(parsed.strokeWidth);
+      state.penOnly = parsed.penOnly !== false;
+      state.smoothStroke = parsed.smoothStroke !== false;
+      state.smoothStrength = clampSmoothStrength(parsed.smoothStrength);
+      state.canvasScale = clampCanvasScale(parsed.canvasScale);
+      state.previewFontSize = clampPreviewFontSize(parsed.previewFontSize);
+      state.glyphs = {};
+      for (const key of Object.keys(parsed.glyphs)) {
+        const record = parsed.glyphs[key];
+        if (!record || !Array.isArray(record.strokes) || !record.strokes.length) continue;
+        state.glyphs[key] = {
+          character: typeof record.character === 'string' ? record.character : key,
+          strokes: record.strokes,
+          trackpadSize: record.trackpadSize &&
+            Number.isFinite(record.trackpadSize.width) &&
+            Number.isFinite(record.trackpadSize.height)
+            ? { width: record.trackpadSize.width, height: record.trackpadSize.height }
+            : TRACKPAD_SIZE,
+          adjust: F.NotebookMetrics.clampAdjust(record.adjust),
+          updatedAt: typeof record.updatedAt === 'string'
+            ? record.updatedAt
+            : new Date(0).toISOString(),
+        };
+      }
+      if (sourceVersion < 3) {
+        for (const key of Object.keys(state.glyphs)) {
+          const glyph = state.glyphs[key];
+          if (sourceVersion < 2) flipStoredGlyphY(glyph);
+          glyph.strokes = F.NotebookMetrics.migrateGuideStrokes(glyph.strokes, glyph.trackpadSize);
+          delete glyph.trackpadSize;
+        }
+      }
+      resetDraft();
+      resetSessionToFirstMissing();
+      lastExportFile = null;
+      refreshNormalized();
+      saveStateNow();
+      renderAll();
+      rebuildPreviewFont();
+      toast('已恢复备份：' + characterCount() + ' 个字符');
+    } catch (error) {
+      toast('恢复失败：' + (error && error.message ? error.message : error), true);
+    }
+  }
+
+  function handleOpenFile(file) {
+    if (!file) return;
+    F.DocumentTextExtractor.extractTextFromFile(file).then(function (text) {
+      state.paragraphText = text;
+      state.paragraphName = file.name;
+      resetDraft();
+      resetSessionToFirstMissing();
+      saveStateNow();
+      renderAll();
+      const missing = missingCharacters();
+      if (missing.length) {
+        setStatus('已打开“' + file.name + '”，待录入 ' + missing.length + ' 个字符。');
+      } else {
+        setStatus('已打开“' + file.name + '”。文段中的字符都已录入。');
+      }
+      rebuildPreviewFont();
+    }).catch(function (error) {
+      toast('打开失败：' + (error && error.message ? error.message : error), true);
+    });
+  }
+
+  function handleFontFile(file) {
+    if (!file) return;
+    setStatus('正在读取底稿字体…');
+    file.arrayBuffer().then(function (buffer) {
+      const font = F.ImportedFont.parse(buffer, file.name);
+      importedFont = font;
+      clearQueueIfNeeded();
+      renderAll();
+      rebuildPreviewFont();
+      const supported = font.supportedBMPCharacters().length;
+      setStatus('已打开底稿字体“' + font.familyName + '”（' + supported +
+        ' 个可见 BMP 字符）。新写字形会覆盖同名旧字形，其余旧字形随导出合并。');
+      toast('已打开底稿字体：' + font.familyName);
+    }).catch(function (error) {
+      setStatus('打开底稿字体失败。');
+      toast('打开底稿失败：' + (error && error.message ? error.message : error), true);
+    });
+  }
+
+  function removeImportedFont() {
+    if (!importedFont) return;
+    importedFont = null;
+    clearQueueIfNeeded();
+    renderAll();
+    rebuildPreviewFont();
+    setStatus('已移除底稿字体。');
+    toast('已移除底稿字体');
+  }
+
+  /* ---------------- Writable preview overlay and input ---------------- */
+
+  // Capture scale stays at the live preview text size (1 em = 1000 units) so ink
+  // and template render at text scale. Only the visual hint box and the capture
+  // margin are enlarged, signalling that writing may spill slightly outside.
+  function computeNotebookLayout() {
+    const fontSize = parseFloat(window.getComputedStyle(els.paragraphPreview).fontSize) || 26;
+    const cellSize = Math.max(12, Math.round(fontSize));
+    const overflow = Math.round(cellSize * 0.6);
+    notebook = {
+      width: cellSize + overflow * 2,
+      height: cellSize + overflow * 2,
+      cellSize: cellSize,
+      cellLeft: overflow,
+      baselineY: overflow + cellSize,
+      padTop: overflow,
+    };
+  }
+
+  // Place the overlay canvas over the target cell and draw the notebook baseline
+  // rule across the preview at that line's baseline.
+  function positionWritingCanvas() {
+    const span = els.paragraphPreview.querySelector('.preview-char.is-target');
+    const probe = els.paragraphPreview.querySelector('.baseline-probe');
+    if (!span || !probe) {
+      canvas.style.display = 'none';
+      els.baselineRule.style.display = 'none';
+      els.floatToolbar.style.display = 'none';
+      return;
+    }
+    canvas.style.display = 'block';
+    const containerRect = els.paragraphPreview.getBoundingClientRect();
+    const spanRect = span.getBoundingClientRect();
+    const probeRect = probe.getBoundingClientRect();
+    const left = spanRect.left - containerRect.left + els.paragraphPreview.scrollLeft - notebook.padTop;
+    const top = probeRect.bottom - containerRect.top + els.paragraphPreview.scrollTop
+      - notebook.padTop - notebook.cellSize;
+    canvas.style.left = left + 'px';
+    canvas.style.top = top + 'px';
+    canvas.style.width = notebook.width + 'px';
+    canvas.style.height = notebook.height + 'px';
+    // The zero-size probe's bottom edge sits on the text baseline.
+    els.baselineRule.style.display = 'block';
+    els.baselineRule.style.top =
+      (probeRect.bottom - containerRect.top + els.paragraphPreview.scrollTop) + 'px';
+    // Float the icon toolbar immediately above the marker box, following it.
+    const panel = els.floatToolbar.parentElement;
+    const panelRect = panel.getBoundingClientRect();
+    const canvasRect = canvas.getBoundingClientRect();
+    const toolbar = els.floatToolbar;
+    // Hide the toolbar when the marker scrolls out of the visible preview.
+    const markerVisible = canvasRect.bottom > containerRect.top && canvasRect.top < containerRect.bottom;
+    if (!markerVisible) {
+      toolbar.style.display = 'none';
+      return;
+    }
+    toolbar.style.display = 'inline-flex';
+    const tbWidth = toolbar.offsetWidth;
+    const tbHeight = toolbar.offsetHeight;
+    // Put the confirm button (first icon) directly above the marker centre.
+    const confirmCentre = els.ftConfirm.offsetLeft + els.ftConfirm.offsetWidth / 2;
+    const markerCentre = canvasRect.left + canvasRect.width / 2;
+    // The toolbar may overflow the input/panel (it is floating); only clamp to
+    // the viewport so it never covers the writing marker or goes off-screen.
+    let leftViewport = markerCentre - confirmCentre;
+    leftViewport = Math.max(4, Math.min(leftViewport, window.innerWidth - tbWidth - 4));
+    let topViewport = canvasRect.top - tbHeight - 6;
+    topViewport = Math.max(4, Math.min(topViewport, window.innerHeight - tbHeight - 4));
+    toolbar.style.left = (leftViewport - panelRect.left) + 'px';
+    toolbar.style.top = (topViewport - panelRect.top) + 'px';
+  }
+
+  function updateCanvasSize() {
+    computeNotebookLayout();
+    markEditLine();
+    positionWritingCanvas();
+    setupCanvas();
+    setupCorrectionCanvas();
+  }
+
+  function fontToCanvasX(x) {
+    return notebook.cellLeft + (x / 1000) * notebook.cellSize;
+  }
+
+  function fontToCanvasY(y) {
+    return notebook.baselineY - (y / 1000) * notebook.cellSize;
+  }
+
+  function setupCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.max(1, rect.width);
+    const height = Math.max(1, rect.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvasMetrics.width = width;
+    canvasMetrics.height = height;
+    canvasMetrics.dpr = dpr;
+    const pixelWidth = Math.round(width * dpr);
+    const pixelHeight = Math.round(height * dpr);
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
+    redrawCanvas();
+  }
+
+  // Draw one font-space stroke with pressure-modulated width so the Pencil's
+  // pressure is visible in the live preview.
+  function drawStrokeOnCanvas(stroke, lineWidth, centerX, adjust) {
+    if (!stroke || !stroke.points.length) return;
+    const points = stroke.points.map(function (point) {
+      const t = F.NotebookMetrics.transformPoint(point, centerX, adjust);
+      return {
+        x: fontToCanvasX(t.x),
+        y: fontToCanvasY(t.y),
+        w: lineWidth * F.NotebookMetrics.pressureFactor(point.pressure),
+      };
+    });
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#17151f';
+    ctx.fillStyle = '#17151f';
+
+    if (points.length === 1) {
+      ctx.beginPath();
+      ctx.arc(points[0].x, points[0].y, Math.max(1, points[0].w * 0.55), 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+
+    // Per-segment width (round caps blend the joints) reveals pressure taper.
+    for (let index = 1; index < points.length; index += 1) {
+      const a = points[index - 1];
+      const b = points[index];
+      ctx.lineWidth = Math.max(0.8, (a.w + b.w) / 2);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+  }
+
+  function redrawCanvas() {
+    const width = canvasMetrics.width;
+    const height = canvasMetrics.height;
+    const dpr = canvasMetrics.dpr;
+    if (!width || !height || !notebook.cellSize) return;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    const cell = notebook.cellSize;
+    const cellLeft = notebook.cellLeft;
+    const baselineY = notebook.baselineY;
+    const target = targetCharacter();
+
+    if (target) {
+      ctx.save();
+      // Position marker only: the standard-font glyph bounding box of the target
+      // expanded by one ring, centred on the character. No layout is reserved and
+      // neither ink nor the (in-text) character scales with it.
+      ctx.font = cell + 'px "PingFang SC", "Hiragino Sans GB", "Songti SC", Georgia, serif';
+      const m = ctx.measureText(target);
+      const ring = Math.round(cell * 0.35);
+      const inkL = cellLeft - (m.actualBoundingBoxLeft || 0);
+      const inkR = cellLeft + (m.actualBoundingBoxRight || cell);
+      const inkT = baselineY - (m.actualBoundingBoxAscent || cell * 0.8);
+      const inkB = baselineY + (m.actualBoundingBoxDescent || 0);
+      const boxW = inkR - inkL + ring * 2;
+      const boxH = inkB - inkT + ring * 2;
+      // Unfilled rounded solid outline (no fill, no dash).
+      const radius = Math.max(4, Math.round(cell * 0.18));
+      ctx.strokeStyle = 'rgba(91, 91, 214, 0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(inkL - ring + 0.5, inkT - ring + 0.5, boxW - 1, boxH - 1, radius);
+      } else {
+        ctx.rect(inkL - ring + 0.5, inkT - ring + 0.5, boxW - 1, boxH - 1);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Ink: draft strokes (plus the in-progress stroke) with the live adjust.
+    const rawStrokes = draftStrokes.slice();
+    if (currentStroke && currentStroke.points.length) rawStrokes.push(currentStroke);
+    let centerX = 0;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    for (const stroke of rawStrokes) {
+      for (const point of stroke.points) {
+        minX = Math.min(minX, point.x);
+        maxX = Math.max(maxX, point.x);
+      }
+    }
+    if (Number.isFinite(minX)) centerX = (minX + maxX) / 2;
+    const lineWidth = Math.max(1.2, (state.strokeWidth / 1000) * cell);
+    for (const stroke of rawStrokes) {
+      drawStrokeOnCanvas(stroke, lineWidth, centerX, currentAdjust);
+    }
+    scheduleCorrectionPreview();
+  }
+
+  function contourBounds(contours) {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const contour of contours || []) {
+      for (const point of contour) {
+        if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+        minX = Math.min(minX, point.x);
+        maxX = Math.max(maxX, point.x);
+        minY = Math.min(minY, point.y);
+        maxY = Math.max(maxY, point.y);
+      }
+    }
+    if (!Number.isFinite(minX)) {
+      return { x: 0, y: 0, width: 0, height: 0 };
+    }
+    return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+  }
+
+  function currentCorrectionGlyph() {
+    const target = targetCharacter();
+    if (!target) return { target: null, glyph: null, source: 'none' };
+    const rawStrokes = draftStrokes.slice();
+    if (currentStroke && currentStroke.points.length) rawStrokes.push(currentStroke);
+    if (rawStrokes.length) {
+      try {
+        const stored = rawStrokes.map(strokeToStored);
+        const glyph = F.NotebookMetrics.buildGlyph(stored, state.strokeWidth, currentAdjust);
+        if (glyph) return { target: target, glyph: glyph, source: 'draft' };
+      } catch (error) {
+        // Keep falling back to an existing glyph while a stroke is malformed.
+      }
+    }
+    if (normalizedGlyphs[target]) {
+      return { target: target, glyph: normalizedGlyphs[target], source: 'recorded' };
+    }
+    if (importedFont) {
+      const imported = importedFont.glyph(target);
+      if (imported) {
+        return {
+          target: target,
+          glyph: {
+            contours: imported.contours,
+            advanceWidth: imported.advanceWidth,
+            bounds: contourBounds(imported.contours),
+            centroid: null,
+          },
+          source: 'imported',
+        };
+      }
+    }
+    return { target: target, glyph: null, source: 'none' };
+  }
+
+  function drawCorrectionCanvas(info) {
+    if (!correctionMetrics.width || !correctionMetrics.height) return;
+    const width = correctionMetrics.width;
+    const height = correctionMetrics.height;
+    const dpr = correctionMetrics.dpr;
+    const c = correctionCtx;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, width, height);
+    c.fillStyle = '#fffdf8';
+    c.fillRect(0, 0, width, height);
+
+    if (!info.glyph) {
+      c.fillStyle = 'rgba(23, 21, 31, 0.34)';
+      c.font = '12px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(info.target ? '写下笔画后实时预览' : '选择字符后预览', width / 2, height / 2);
+      return;
+    }
+
+    const glyph = info.glyph;
+    const bounds = glyph.bounds || contourBounds(glyph.contours);
+    const advance = Math.max(0, glyph.advanceWidth || 0);
+    let worldMinX = Math.min(-24, bounds.x - 24);
+    let worldMaxX = Math.max(advance, bounds.x + bounds.width) + 24;
+    if (worldMaxX - worldMinX < 480) {
+      const center = (worldMinX + worldMaxX) / 2;
+      worldMinX = center - 240;
+      worldMaxX = center + 240;
+    }
+    const worldMinY = Math.min(-170, bounds.y - 24);
+    const worldMaxY = Math.max(920, bounds.y + bounds.height + 24);
+    const worldWidth = worldMaxX - worldMinX;
+    const worldHeight = worldMaxY - worldMinY;
+    const padding = 8;
+    const scale = Math.min(
+      (width - padding * 2) / worldWidth,
+      (height - padding * 2) / worldHeight
+    );
+    const contentWidth = worldWidth * scale;
+    const contentHeight = worldHeight * scale;
+    const originX = (width - contentWidth) / 2;
+    const originY = (height - contentHeight) / 2;
+    const mapX = function (x) { return originX + (x - worldMinX) * scale; };
+    const mapY = function (y) { return originY + (worldMaxY - y) * scale; };
+
+    c.save();
+    // Notebook baseline is y = 0; also draw a horizontal center guide.
+    c.strokeStyle = 'rgba(23, 21, 31, 0.14)';
+    c.lineWidth = 1;
+    c.setLineDash([2, 3]);
+    c.beginPath();
+    c.moveTo(mapX(0), mapY(0));
+    c.lineTo(mapX(advance), mapY(0));
+    c.stroke();
+    c.beginPath();
+    c.moveTo(mapX(advance / 2), mapY(-150));
+    c.lineTo(mapX(advance / 2), mapY(900));
+    c.stroke();
+    c.setLineDash([]);
+
+    // Collision / advance box.
+    const advLeft = mapX(0);
+    const advTop = mapY(900);
+    const advWidth = mapX(advance) - advLeft;
+    const advHeight = mapY(-150) - advTop;
+    c.fillStyle = 'rgba(180, 106, 42, 0.08)';
+    c.fillRect(advLeft, advTop, advWidth, advHeight);
+
+    // Ink bounding box.
+    const inkLeft = mapX(bounds.x);
+    const inkTop = mapY(bounds.y + bounds.height);
+    const inkWidth = mapX(bounds.x + bounds.width) - inkLeft;
+    const inkHeight = mapY(bounds.y) - inkTop;
+    c.fillStyle = 'rgba(91, 91, 214, 0.08)';
+    c.fillRect(inkLeft, inkTop, inkWidth, inkHeight);
+
+    // Corrected contours.
+    c.fillStyle = '#17151f';
+    c.beginPath();
+    for (const contour of glyph.contours) {
+      if (!contour.length) continue;
+      c.moveTo(mapX(contour[0].x), mapY(contour[0].y));
+      for (let index = 1; index < contour.length; index += 1) {
+        c.lineTo(mapX(contour[index].x), mapY(contour[index].y));
+      }
+      c.closePath();
+    }
+    c.fill('nonzero');
+
+    c.setLineDash([4, 3]);
+    c.strokeStyle = '#b46a2a';
+    c.lineWidth = 1.25;
+    c.strokeRect(advLeft, advTop, advWidth, advHeight);
+    c.setLineDash([3, 3]);
+    c.strokeStyle = '#5b5bd6';
+    c.lineWidth = 1.25;
+    c.strokeRect(inkLeft, inkTop, inkWidth, inkHeight);
+    c.setLineDash([]);
+
+    if (glyph.centroid) {
+      c.beginPath();
+      c.arc(mapX(glyph.centroid.x), mapY(glyph.centroid.y), 2.5, 0, Math.PI * 2);
+      c.fillStyle = '#fff';
+      c.fill();
+      c.strokeStyle = '#5b5bd6';
+      c.lineWidth = 1.25;
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  function renderCorrectionStats(info) {
+    const format = function (value) {
+      return Number.isFinite(value) ? Math.round(value).toString() : '—';
+    };
+    if (!info.glyph) {
+      const message = info.target
+        ? '写下笔画后实时显示字形外框与 advance（按书写原样，不自动校正）。'
+        : '选择字符并开始书写后，这里会显示字形结果。';
+      els.correctionStats.innerHTML = '<div class="empty">' + message + '</div>';
+      return;
+    }
+    const glyph = info.glyph;
+    const bounds = glyph.bounds || contourBounds(glyph.contours);
+    const advance = Math.max(0, glyph.advanceWidth || 0);
+    const left = bounds.x;
+    const right = advance - (bounds.x + bounds.width);
+    const adjust = glyph.adjust || currentAdjust;
+    const source = info.source === 'draft'
+      ? '实时笔迹'
+      : info.source === 'imported'
+        ? '底稿字形'
+        : '已保存字形';
+    els.correctionStats.innerHTML =
+      '<div><span>外框位置</span><strong>(' + format(bounds.x) + ', ' + format(bounds.y) + ')</strong></div>' +
+      '<div><span>外框尺寸</span><strong>' + format(bounds.width) + ' × ' + format(bounds.height) + '</strong></div>' +
+      '<div><span>Advance（碰撞框宽）</span><strong>' + format(advance) + '</strong></div>' +
+      '<div><span>左右留白</span><strong>' + format(left) + ' / ' + format(right) + '</strong></div>' +
+      '<div><span>微调 dx / dy / 大小</span><strong>' +
+        Math.round(adjust.dx) + ' / ' + Math.round(adjust.dy) + ' / ' +
+        Math.round(adjust.scale * 100) + '%</strong></div>' +
+      '<div><span>状态</span><strong>' + source + '</strong></div>';
+  }
+
+  function updateCorrectionPreview() {
+    if (!correctionMetrics.width || !correctionMetrics.height) return;
+    const info = currentCorrectionGlyph();
+    drawCorrectionCanvas(info);
+    renderCorrectionStats(info);
+  }
+
+  function scheduleCorrectionPreview() {
+    if (correctionFrame !== null) return;
+    correctionFrame = window.requestAnimationFrame(function () {
+      correctionFrame = null;
+      updateCorrectionPreview();
+    });
+  }
+
+  function setupCorrectionCanvas() {
+    const rect = correctionCanvas.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    correctionMetrics.width = rect.width;
+    correctionMetrics.height = rect.height;
+    correctionMetrics.dpr = dpr;
+    const pixelWidth = Math.round(rect.width * dpr);
+    const pixelHeight = Math.round(rect.height * dpr);
+    if (correctionCanvas.width !== pixelWidth || correctionCanvas.height !== pixelHeight) {
+      correctionCanvas.width = pixelWidth;
+      correctionCanvas.height = pixelHeight;
+    }
+    updateCorrectionPreview();
+  }
+
+  function eventPoint(event) {
+    const rect = canvas.getBoundingClientRect();
+    const px = event.clientX - rect.left;
+    const py = event.clientY - rect.top;
+    const cellSize = Math.max(1, notebook.cellSize);
+    return {
+      // Direct font-space capture: cell left edge = x0, baseline = y0, y up.
+      x: ((px - notebook.cellLeft) / cellSize) * 1000,
+      y: ((notebook.baselineY - py) / cellSize) * 1000,
+      time: event.timeStamp / 1000,
+      pressure: Number.isFinite(event.pressure) ? event.pressure : 0,
+    };
+  }
+
+  function coalescedSamples(event) {
+    let events = null;
+    try {
+      if (typeof event.getCoalescedEvents === 'function') {
+        events = event.getCoalescedEvents();
+      }
+    } catch (error) {
+      events = null;
+    }
+    if (!events || !events.length) return [event];
+    const samples = [];
+    for (const sample of events) {
+      if (Number.isFinite(sample.clientX) && Number.isFinite(sample.clientY)) {
+        samples.push(sample);
+      }
+    }
+    return samples.length ? samples : [event];
+  }
+
+  function appendPointFromEvent(event) {
+    if (!currentStroke) return;
+    const point = eventPoint(event);
+    // Anti-jitter: low-pass the incoming sample toward the previous smoothed one.
+    if (state.smoothStroke !== false) {
+      const alpha = Math.max(0.05, 1 - clampSmoothStrength(state.smoothStrength) / 100);
+      if (smoothLast) {
+        point.x = smoothLast.x + (point.x - smoothLast.x) * alpha;
+        point.y = smoothLast.y + (point.y - smoothLast.y) * alpha;
+      }
+      smoothLast = { x: point.x, y: point.y };
+    } else {
+      smoothLast = null;
+    }
+    const last = currentStroke.points[currentStroke.points.length - 1];
+    if (last) {
+      const dx = point.x - last.x;
+      const dy = point.y - last.y;
+      if (dx * dx + dy * dy < 4) return;
+    }
+    currentStroke.points.push(point);
+  }
+
+  function updateBadge(pointerType, pressure) {
+    const label = pointerType || 'unknown';
+    els.lastPointerBadge.textContent =
+      (label === 'pen' ? 'Apple Pencil' : label === 'touch' ? '手指' : '鼠标') +
+      (Number.isFinite(pressure) && pressure > 0 ? ' · ' + pressure.toFixed(2) : '');
+    els.lastPointerBadge.classList.toggle('is-pen', label === 'pen');
+  }
+
+  function updateDiagnostics(event, coalescedCount, rate) {
+    if (!event) return;
+    const pressure = Number.isFinite(event.pressure) ? event.pressure : 0;
+    els.diagPointerType.textContent = event.pointerType || '—';
+    els.diagPressure.textContent = pressure.toFixed(3);
+    els.diagTilt.textContent =
+      (Number.isFinite(event.tiltX) ? event.tiltX : 0) + ' / ' +
+      (Number.isFinite(event.tiltY) ? event.tiltY : 0);
+    els.diagAngles.textContent =
+      Number.isFinite(event.altitudeAngle) && Number.isFinite(event.azimuthAngle)
+        ? event.altitudeAngle.toFixed(2) + ' / ' + event.azimuthAngle.toFixed(2)
+        : '—';
+    els.diagCoalesced.textContent = coalescedCount === undefined ? '—' : String(coalescedCount);
+    els.diagRate.textContent = Number.isFinite(rate) ? rate.toFixed(0) + ' Hz' : '—';
+    els.diagHover.textContent =
+      (event.pointerType || '—') + (event.buttons === 0 ? ' · hover' : ' · down');
+    updateBadge(event.pointerType, pressure);
+  }
+
+  function shouldAcceptPointerType(pointerType) {
+    if (pointerType === 'pen') return true;
+    if (pointerType === 'mouse') return true;
+    if (pointerType === 'touch') return state.penOnly === false;
+    return false;
+  }
+
+  function onPointerDown(event) {
+    updateDiagnostics(event, 0);
+    if (event.button !== 0) return;
+
+    if (!shouldAcceptPointerType(event.pointerType)) {
+      return;
+    }
+
+    if (activePointerId !== null) {
+      // A second finger cancels an in-progress finger stroke; pen strokes are
+      // never interrupted by a palm or another finger.
+      if (event.pointerType === 'touch' && activePointerType === 'touch') {
+        currentStroke = null;
+        activePointerId = null;
+        activePointerType = null;
+        redrawCanvas();
+        updateButtons();
+      }
+      return;
+    }
+
+    if (!targetCharacter()) {
+      const missing = missingCharacters();
+      if (missing.length) {
+        const started = setEditPosition(nextUnrecordedFrom(0, false), {});
+        if (!started) return;
+      } else {
+        toast(sourceText().trim()
+          ? '文段中的字符都已录入。请点击段落预览中的文字重新录入。'
+          : '请先输入或打开一个文段。', true);
+        return;
+      }
+    }
+
+    activePointerId = event.pointerId;
+    activePointerType = event.pointerType;
+    currentStroke = { points: [] };
+    smoothLast = null;
+    appendPointFromEvent(event);
+    try {
+      canvas.setPointerCapture(event.pointerId);
+    } catch (error) {
+      // Pointer capture is optional; drawing still works inside the canvas.
+    }
+    if (event.pointerType === 'pen' || event.pointerType === 'mouse') {
+      event.preventDefault();
+    }
+    redrawCanvas();
+  }
+
+  function onPointerMove(event) {
+    if (typeof event.getCoalescedEvents === 'function' && event.pointerId !== activePointerId) {
+      updateDiagnostics(event, 0);
+    }
+    if (event.pointerId !== activePointerId || !currentStroke) {
+      return;
+    }
+    if (event.pointerType === 'pen' && event.buttons === 0) return;
+
+    const samples = coalescedSamples(event);
+    for (const sample of samples) {
+      appendPointFromEvent(sample);
+    }
+    const startedAt = currentStroke.points.length ? currentStroke.points[0].time : event.timeStamp / 1000;
+    const elapsed = Math.max(0.001, event.timeStamp / 1000 - startedAt);
+    updateDiagnostics(event, samples.length, currentStroke.points.length / elapsed);
+    redrawCanvas();
+    if (event.pointerType === 'pen' || event.pointerType === 'mouse') {
+      event.preventDefault();
+    }
+  }
+
+  function finishPointer(event, cancelled) {
+    if (event.pointerId !== activePointerId || !currentStroke) return;
+    if (!cancelled) {
+      appendPointFromEvent(event);
+      if (currentStroke.points.length) {
+        draftStrokes.push(currentStroke);
+      }
+    }
+    currentStroke = null;
+    smoothLast = null;
+    activePointerId = null;
+    activePointerType = null;
+    try {
+      canvas.releasePointerCapture(event.pointerId);
+    } catch (error) {
+      // Ignore.
+    }
+    redrawCanvas();
+    updateButtons();
+  }
+
+  function onPointerUp(event) {
+    updateDiagnostics(event, 0);
+    finishPointer(event, false);
+  }
+
+  function onPointerCancel(event) {
+    updateDiagnostics(event, 0);
+    finishPointer(event, true);
+  }
+
+  function bindCanvas() {
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerCancel);
+    canvas.addEventListener('lostpointercapture', function (event) {
+      if (event.pointerId === activePointerId) finishPointer(event, true);
+    });
+    canvas.addEventListener('pointerenter', function (event) {
+      updateDiagnostics(event, 0);
+    });
+    canvas.addEventListener('contextmenu', function (event) {
+      event.preventDefault();
+    });
+    canvas.addEventListener('gesturestart', function (event) {
+      event.preventDefault();
+    });
+    canvas.addEventListener('touchstart', function (event) {
+      for (const touch of event.changedTouches) {
+        if (touch.touchType) {
+          els.diagTouchType.textContent = touch.touchType;
+        }
+        if (touch.touchType === 'stylus') {
+          event.preventDefault();
+        }
+      }
+    }, { passive: false });
+    canvas.addEventListener('touchend', function (event) {
+      for (const touch of event.changedTouches) {
+        if (touch.touchType === 'stylus') {
+          event.preventDefault();
+        }
+      }
+    }, { passive: false });
+  }
+
+  /* ---------------- UI events ---------------- */
+
+  function clearQueueIfNeeded() {
+    resetSessionToFirstMissing();
+    resetDraft();
+  }
+
+  function bindEvents() {
+    bindCanvas();
+
+    els.openTextButton.addEventListener('click', function () {
+      els.textFileInput.click();
+    });
+    els.textFileInput.addEventListener('change', function () {
+      const file = els.textFileInput.files && els.textFileInput.files[0];
+      els.textFileInput.value = '';
+      handleOpenFile(file);
+    });
+    els.onboardContinue.addEventListener('click', function () {
+      if (!onboardingHasCache()) return;
+      if (state.paragraphText.trim()) closeOnboarding();
+      else showOnboardStep(2);
+    });
+    els.onboardFont.addEventListener('click', function () {
+      els.fontFileInput.click();
+      showOnboardStep(2);
+    });
+    els.onboardFresh.addEventListener('click', function () {
+      state.glyphs = {};
+      state.paragraphText = '';
+      state.paragraphName = '';
+      resetDraft();
+      refreshNormalized();
+      saveStateNow();
+      renderAll();
+      rebuildPreviewFont();
+      showOnboardStep(2);
+    });
+    els.onboardOpenDoc.addEventListener('click', function () {
+      closeOnboarding();
+      els.textFileInput.click();
+    });
+    els.onboardDefault.addEventListener('click', onboardChooseDefault);
+    els.openFontButton.addEventListener('click', function () {
+      els.fontFileInput.click();
+    });
+    els.fontFileInput.addEventListener('change', function () {
+      const file = els.fontFileInput.files && els.fontFileInput.files[0];
+      els.fontFileInput.value = '';
+      handleFontFile(file);
+    });
+
+    els.paragraphInput.addEventListener('input', function () {
+      state.paragraphText = els.paragraphInput.value;
+      lastPreviewSelection = '';
+      clearQueueIfNeeded();
+      saveStateNow();
+      renderAll();
+    });
+
+    els.startNextButton.addEventListener('click', function () {
+      const missing = missingCharacters();
+      if (!missing.length) {
+        toast('文段中的字符都已录入。可在段落预览中选中文字重新录入。');
+        return;
+      }
+      const start = editIndex >= 0 ? editIndex + 1 : 0;
+      if (setEditPosition(nextUnrecordedFrom(start, true), {})) {
+        setStatus('按文段顺序录入未录入字符：共 ' + missing.length + ' 个。');
+      }
+    });
+
+    els.rerecordSelectionButton.addEventListener('click', function () {
+      let selection = window.getSelection ? window.getSelection().toString() : '';
+      if (!selection) selection = lastPreviewSelection;
+      lastPreviewSelection = '';
+      const queue = uniqueVisibleCharacters(selection);
+      if (!queue.length) {
+        toast('请先在段落预览中选中要重新录入的文字。', true);
+        return;
+      }
+      const positions = queue
+        .map(function (ch) { return firstOccurrence(ch, 0); })
+        .filter(function (i) { return i >= 0; });
+      if (positions.length && setEditPosition(positions[0], { positions: positions, rerecord: true })) {
+        setStatus('将重新录入选中的 ' + queue.length + ' 个字符。');
+      }
+    });
+
+    els.paragraphPreview.addEventListener('click', function (event) {
+      const target = event.target.closest ? event.target.closest('.preview-char') : null;
+      if (!target || !target.dataset.character) return;
+      if (window.getSelection && window.getSelection().toString().length > 0) return;
+      selectPosition(Number(target.dataset.index));
+    });
+    // Keep the floating toolbar glued above the marker while the preview scrolls.
+    els.paragraphPreview.addEventListener('scroll', function () {
+      positionWritingCanvas();
+    });
+
+    els.queueChips.addEventListener('click', function (event) {
+      const button = event.target.closest ? event.target.closest('.queue-chip') : null;
+      if (!button) return;
+      selectCharacter(button.textContent);
+    });
+
+    els.confirmButton.addEventListener('click', confirmCurrentGlyph);
+    els.undoStrokeButton.addEventListener('click', undoStroke);
+    els.clearStrokesButton.addEventListener('click', clearStrokes);
+    els.ftConfirm.addEventListener('click', confirmCurrentGlyph);
+    els.ftUndo.addEventListener('click', undoStroke);
+    els.ftRewrite.addEventListener('click', clearStrokes);
+    els.ftUp.addEventListener('click', function () { nudgeAdjust('up'); });
+    els.ftDown.addEventListener('click', function () { nudgeAdjust('down'); });
+    els.ftLeft.addEventListener('click', function () { nudgeAdjust('left'); });
+    els.ftRight.addEventListener('click', function () { nudgeAdjust('right'); });
+    els.ftBigger.addEventListener('click', function () { nudgeAdjust('bigger'); });
+    els.ftSmaller.addEventListener('click', function () { nudgeAdjust('smaller'); });
+    els.resetAllButton.addEventListener('click', resetAllProgress);
+
+    els.strokeWidthInput.addEventListener('input', function () {
+      state.strokeWidth = clampStrokeWidth(els.strokeWidthInput.value);
+      els.strokeWidthValue.textContent = String(state.strokeWidth);
+      scheduleSave();
+      redrawCanvas();
+      if (normalizeTimer) clearTimeout(normalizeTimer);
+      normalizeTimer = setTimeout(function () {
+        normalizeTimer = null;
+        refreshNormalized();
+        if (previewTimer) clearTimeout(previewTimer);
+        previewTimer = setTimeout(function () {
+          previewTimer = null;
+          rebuildPreviewFont();
+        }, 120);
+        renderTarget();
+        renderQueue();
+        renderStats();
+      }, 80);
+    });
+
+    els.previewFontSizeInput.addEventListener('input', function () {
+      state.previewFontSize = clampPreviewFontSize(els.previewFontSizeInput.value);
+      els.previewFontSizeValue.textContent = state.previewFontSize + 'px';
+      scheduleSave();
+      applyPreviewFontSize();
+      updateCanvasSize();
+    });
+
+    els.smoothInput.addEventListener('change', function () {
+      state.smoothStroke = els.smoothInput.checked;
+      scheduleSave();
+    });
+    els.smoothStrengthInput.addEventListener('input', function () {
+      state.smoothStrength = clampSmoothStrength(els.smoothStrengthInput.value);
+      els.smoothStrengthValue.textContent = state.smoothStrength + '%';
+      scheduleSave();
+    });
+    // Disable Safari double-tap zoom and pinch gestures.
+    document.addEventListener('dblclick', function (event) {
+      event.preventDefault();
+    }, { passive: false });
+    document.addEventListener('gesturestart', function (event) {
+      event.preventDefault();
+    }, { passive: false });
+
+    els.penOnlyInput.addEventListener('change', function () {
+      state.penOnly = els.penOnlyInput.checked;
+      scheduleSave();
+      els.writingHint.textContent = state.penOnly
+        ? '正在编辑的那一行整行变灰；虚线框仅标记当前字的位置（可稍微写出框外），直接在该行书写；写完后用滑块微调。手掌接触屏幕时尽量先落笔，再放松手掌。'
+        : '已允许手指书写。为提高精度，仍建议使用 Apple Pencil。';
+    });
+
+    els.exportButton.addEventListener('click', openExportPage);
+    els.exportClose.addEventListener('click', closeExportPage);
+    els.exportConfirmButton.addEventListener('click', function () {
+      exportFont();
+      closeExportPage();
+    });
+    els.fillFontButton.addEventListener('click', function () {
+      els.fillFontInput.click();
+    });
+    els.fillFontInput.addEventListener('change', function () {
+      const file = els.fillFontInput.files && els.fillFontInput.files[0];
+      els.fillFontInput.value = '';
+      handleFillFontFile(file);
+    });
+    for (const input of document.querySelectorAll('input[name="fillMode"]')) {
+      input.addEventListener('change', function () {
+        if (!input.checked) return;
+        exportFillMode = input.value;
+        renderExportPreviews();
+      });
+    }
+    els.shareButton.addEventListener('click', shareFont);
+    els.removeFontButton.addEventListener('click', removeImportedFont);
+
+    els.backupButton.addEventListener('click', backupJSON);
+    els.restoreButton.addEventListener('click', function () {
+      els.restoreInput.click();
+    });
+    els.restoreInput.addEventListener('change', function () {
+      const file = els.restoreInput.files && els.restoreInput.files[0];
+      els.restoreInput.value = '';
+      if (file) restoreJSON(file);
+    });
+
+    els.diagnosticsToggle.addEventListener('click', function () {
+      const willShow = els.diagPanel.hidden;
+      els.diagPanel.hidden = !willShow;
+      els.diagnosticsToggle.setAttribute('aria-expanded', String(willShow));
+    });
+
+    document.addEventListener('selectionchange', function () {
+      if (!window.getSelection) return;
+      const selection = window.getSelection();
+      const selectedText = selection ? selection.toString() : '';
+      if (!selectedText) return;
+      const anchor = selection.anchorNode;
+      if (anchor && (anchor === els.paragraphPreview || els.paragraphPreview.contains(anchor))) {
+        lastPreviewSelection = selectedText;
+      }
+    });
+
+    window.addEventListener('keydown', function (event) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+      if (event.key === 'z' || event.key === 'Z') {
+        undoStroke();
+        event.preventDefault();
+      } else if (event.key === 'Escape') {
+        clearStrokes();
+        event.preventDefault();
+      } else if (event.key === 'Backspace' || event.key === 'Delete') {
+        undoStroke();
+        event.preventDefault();
+      } else if (event.key === 'Enter') {
+        if (targetCharacter() && draftStrokes.length) {
+          confirmCurrentGlyph();
+          event.preventDefault();
+        }
+      }
+    });
+
+    window.addEventListener('resize', function () {
+      updateCanvasSize();
+    });
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(function () {
+        setupCanvas();
+      });
+      observer.observe(canvas);
+      const correctionObserver = new ResizeObserver(function () {
+        setupCorrectionCanvas();
+      });
+      correctionObserver.observe(correctionCanvas);
+      const previewObserver = new ResizeObserver(function () {
+        updateCanvasSize();
+      });
+      previewObserver.observe(els.paragraphPreview);
+    }
+  }
+
+  /* ---------------- Onboarding ---------------- */
+
+  function onboardingHasCache() {
+    return characterCount() > 0 || state.paragraphText.trim().length > 0;
+  }
+
+  function showOnboardStep(step) {
+    els.onboardStep1.hidden = step !== 1;
+    els.onboardStep2.hidden = step !== 2;
+    els.onboarding.hidden = false;
+    els.onboardContinue.disabled = !onboardingHasCache();
+  }
+
+  function closeOnboarding() {
+    els.onboarding.hidden = true;
+  }
+
+  function onboardChooseDefault() {
+    state.paragraphText = '';
+    state.paragraphName = '';
+    resetDraft();
+    resetSessionToFirstMissing();
+    saveStateNow();
+    renderAll();
+    rebuildPreviewFont();
+    closeOnboarding();
+  }
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (location.protocol !== 'https:' &&
+        location.hostname !== 'localhost' &&
+        location.hostname !== '127.0.0.1') {
+      return;
+    }
+    window.addEventListener('load', function () {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        // A new service worker took over from an older one: reload once so the
+        // page uses the new asset version instead of the stale cached shell.
+        if (!hadController || window.__fluorineSwReloading) return;
+        window.__fluorineSwReloading = true;
+        window.location.reload();
+      });
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (registration) {
+        registration.update().catch(function () {});
+      }).catch(function (error) {
+        console.warn('Service worker registration failed', error);
+      });
+    });
+  }
+
+  async function init() {
+    state = buildState(await F.Store.load());
+    els.paragraphInput.value = state.paragraphText;
+    els.strokeWidthInput.value = String(state.strokeWidth);
+    els.strokeWidthValue.textContent = String(state.strokeWidth);
+    els.penOnlyInput.checked = state.penOnly !== false;
+    els.smoothInput.checked = state.smoothStroke !== false;
+    els.smoothStrengthInput.value = String(state.smoothStrength);
+    els.smoothStrengthValue.textContent = state.smoothStrength + '%';
+    bindEvents();
+    refreshNormalized();
+    updateCanvasSize();
+
+    resetSessionToFirstMissing();
+    renderAll();
+    if (hasAnyGlyph()) rebuildPreviewFont();
+
+    setStatus(state.paragraphText.trim()
+      ? '已载入本地保存的文段和字形。'
+      : '未上传文段：已载入默认常用字清单（数字、字母 + 按教材词频排序的常用汉字；符号随文段录入）。打开或粘贴文段可替换它。');
+
+    showOnboardStep(1);
+    saveStateNow();
+    registerServiceWorker();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

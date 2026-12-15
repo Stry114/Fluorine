@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#17151f">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Fluorine">
+  <link rel="manifest" href="manifest.webmanifest?v=29">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <title>Fluorine Web · 用手写生成字体</title>
+  <link rel="stylesheet" href="styles.css?v=29">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">F</span>
+      <span class="brand-name">Fluorine</span>
+      <span class="brand-tag">Web</span>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="button" id="openTextButton">打开文段</button>
+      <input type="file" id="textFileInput" accept=".txt,.md,.markdown,.docx,.pdf,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+      <button type="button" class="button" id="openFontButton">底稿字体</button>
+      <input type="file" id="fontFileInput" accept=".ttf,.otf,.woff,font/ttf,font/otf,font/woff" hidden>
+      <button type="button" class="button" id="backupButton">备份 JSON</button>
+      <button type="button" class="button" id="restoreButton">恢复</button>
+      <input type="file" id="restoreInput" accept=".json,application/json" hidden>
+      <button type="button" class="button" id="diagnosticsToggle" aria-expanded="false" aria-controls="diagPanel">输入诊断</button>
+      <button type="button" class="button button-primary" id="exportButton">导出 TTF</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="panel paragraph-panel" aria-labelledby="paragraphHeading">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">文段</p>
+          <h1 id="paragraphHeading">今天写点什么</h1>
+        </div>
+        <span class="file-name" id="paragraphName">尚未打开文段</span>
+      </div>
+
+      <textarea id="paragraphInput" class="paragraph-input" rows="4" spellcheck="false" placeholder="在这里粘贴或输入文段，也可以打开 TXT / Markdown / DOCX / PDF。&#10;录入队列会按字符在文段中首次出现的顺序生成。&#10;留空时使用默认常用字清单（数字、字母 + 按教材词频排序的常用汉字；符号随文段录入）。"></textarea>
+
+      <div class="preview-actions">
+        <button type="button" class="button button-primary" id="startNextButton">录入下一个未录入字符</button>
+        <button type="button" class="button" id="rerecordSelectionButton">重录选区</button>
+        <span class="recorded-stat" id="recordedStat">已录入 0 个字符</span>
+      </div>
+
+      <aside class="correction-panel" aria-label="字形预览与几何参数">
+        <div class="correction-heading">
+          <span>字形预览（详细参数）</span>
+          <span class="correction-legend"><i class="legend-collision"></i>碰撞框 <i class="legend-ink"></i>墨迹框</span>
+        </div>
+        <div class="correction-canvas-wrap">
+          <canvas id="correctionCanvas" class="correction-canvas"></canvas>
+        </div>
+        <div id="correctionStats" class="correction-stats">
+          <div class="empty">选择字符并开始书写后，这里会显示字形结果。</div>
+        </div>
+      </aside>
+
+      <div class="queue-heading">
+        <h2>待录入队列</h2>
+        <span id="queueCount" class="queue-count"></span>
+      </div>
+      <div id="queueChips" class="queue-chips"></div>
+
+      <div class="danger-row">
+        <button type="button" class="button button-danger" id="resetAllButton">放弃草稿（全部重录）</button>
+        <span class="danger-hint">清除全部已录入的手写字符，从文段开头重新录入；导入的底稿字体保留。</span>
+      </div>
+
+      <div class="panel-footer">
+        <span id="statusLine" class="status-line" role="status"></span>
+      </div>
+    </section>
+
+    <section class="panel writing-panel" aria-labelledby="writingHeading">
+      <div class="writing-heading">
+        <div class="target-block">
+          <p class="eyebrow" id="writingHeading">当前字符</p>
+          <div id="targetCharacter" class="target-character" aria-live="polite">—</div>
+          <div id="targetProgress" class="target-progress"></div>
+        </div>
+        <div class="writing-actions">
+          <button type="button" class="button" id="undoStrokeButton">撤销一笔</button>
+          <button type="button" class="button" id="clearStrokesButton">清空当前</button>
+          <button type="button" class="button button-primary" id="confirmButton">确认字符</button>
+        </div>
+      </div>
+
+      <div class="preview-label">
+        <span>段落预览 · 手写区</span>
+        <span class="preview-legend"><i class="legend-recorded"></i>已录入 <i class="legend-missing"></i>待录入</span>
+      </div>
+      <div class="float-toolbar" id="floatToolbar" role="toolbar" aria-label="书写快捷工具">
+        <button type="button" class="ft-btn ft-primary ft-large" id="ftConfirm" title="确认字符（Enter）" aria-label="确认字符">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>
+        </button>
+        <button type="button" class="ft-btn" id="ftUndo" title="撤销一笔（Z / Backspace）" aria-label="撤销一笔">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-4"/></svg>
+        </button>
+        <button type="button" class="ft-btn" id="ftRewrite" title="重写单字（清空当前笔迹）" aria-label="重写单字">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+        </button>
+        <span class="ft-sep" aria-hidden="true"></span>
+        <button type="button" class="ft-btn" id="ftUp" title="上移" aria-label="上移">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+        </button>
+        <button type="button" class="ft-btn" id="ftDown" title="下移" aria-label="下移">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12l7 7 7-7"/></svg>
+        </button>
+        <button type="button" class="ft-btn" id="ftLeft" title="左移" aria-label="左移">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="M12 5l-7 7 7 7"/></svg>
+        </button>
+        <button type="button" class="ft-btn" id="ftRight" title="右移" aria-label="右移">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+        </button>
+        <button type="button" class="ft-btn" id="ftBigger" title="放大" aria-label="放大">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>
+        </button>
+        <button type="button" class="ft-btn" id="ftSmaller" title="缩小" aria-label="缩小">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/><path d="M8 11h6"/></svg>
+        </button>
+      </div>
+      <div id="paragraphPreview" class="paragraph-preview" aria-label="文段预览与书写区">
+        <div id="paragraphPreviewText" class="preview-text"></div>
+        <div class="baseline-rule" id="baselineRule" aria-hidden="true"></div>
+        <canvas id="writingCanvas" class="writing-canvas" aria-label="在预览中的方框内书写"></canvas>
+        <div class="canvas-badge" id="lastPointerBadge">等待笔迹</div>
+      </div>
+
+      <p class="writing-hint" id="writingHint">正在编辑的那一行整行变灰；虚线框仅标记当前字的位置（可稍微写出框外），直接在该行书写；用浮窗箭头/放大镜微调。手掌接触屏幕时尽量先落笔，再放松手掌。</p>
+
+      <div class="settings-row">
+        <label class="slider-field" for="strokeWidthInput">
+          <span>笔画粗细</span>
+          <input type="range" id="strokeWidthInput" min="20" max="100" step="4" value="80">
+          <output id="strokeWidthValue" for="strokeWidthInput">80</output>
+        </label>
+        <label class="slider-field" for="previewFontSizeInput">
+          <span>预览字号</span>
+          <input type="range" id="previewFontSizeInput" min="16" max="96" step="2" value="60">
+          <output id="previewFontSizeValue" for="previewFontSizeInput">60px</output>
+        </label>
+        <label class="checkbox-field">
+          <input type="checkbox" id="penOnlyInput" checked>
+          <span>仅 Apple Pencil（忽略手指）</span>
+        </label>
+        <label class="checkbox-field">
+          <input type="checkbox" id="smoothInput" checked>
+          <span>防抖平滑</span>
+        </label>
+        <label class="slider-field" for="smoothStrengthInput">
+          <span>平滑幅度</span>
+          <input type="range" id="smoothStrengthInput" min="0" max="90" step="5" value="50">
+          <output id="smoothStrengthValue" for="smoothStrengthInput">50%</output>
+        </label>
+        <span class="imported-font-label" id="importedFontLabel" hidden></span>
+        <button type="button" class="button" id="removeFontButton" hidden>移除底稿</button>
+        <button type="button" class="button" id="shareButton" hidden>分享字体</button>
+      </div>
+
+      <div class="diagnostics" id="diagPanel" hidden>
+        <div class="diagnostics-grid">
+          <div><span>pointerType</span><strong id="diagPointerType">—</strong></div>
+          <div><span>pressure</span><strong id="diagPressure">—</strong></div>
+          <div><span>tiltX / tiltY</span><strong id="diagTilt">—</strong></div>
+          <div><span>altitude / azimuth</span><strong id="diagAngles">—</strong></div>
+          <div><span>coalesced</span><strong id="diagCoalesced">—</strong></div>
+          <div><span>采样率</span><strong id="diagRate">—</strong></div>
+          <div><span>hover / buttons</span><strong id="diagHover">—</strong></div>
+          <div><span>touchType</span><strong id="diagTouchType">—</strong></div>
+        </div>
+        <p class="diagnostics-note">在方框中写字即可看到实时数值。USB-C 版 Apple Pencil 没有压感，pressure 会保持固定值。</p>
+      </div>
+    </section>
+  </main>
+
+  <div class="onboarding" id="onboarding" hidden>
+    <div class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboardTitle">
+      <div class="onboarding-step" id="onboardStep1">
+        <h2 id="onboardTitle">开始书写</h2>
+        <p class="onboarding-desc">继续上次的进度，还是重新开始？</p>
+        <button type="button" class="onboard-btn onboard-primary" id="onboardContinue">继续录入（读取浏览器缓存）</button>
+        <button type="button" class="onboard-btn" id="onboardFont">打开底稿字体 TTF</button>
+        <button type="button" class="onboard-btn" id="onboardFresh">从头开始</button>
+      </div>
+      <div class="onboarding-step" id="onboardStep2" hidden>
+        <h2>选择文字来源</h2>
+        <p class="onboarding-desc">打开你的文稿，或先按默认医学高频字表开始。</p>
+        <button type="button" class="onboard-btn onboard-primary" id="onboardOpenDoc">打开文稿（TXT / MD / DOCX / PDF）</button>
+        <button type="button" class="onboard-btn" id="onboardDefault">从默认医学高频字表开始</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="export-page" id="exportPage" hidden>
+    <div class="export-card" role="dialog" aria-modal="true" aria-label="导出 TTF">
+      <div class="export-head">
+        <h2>导出 TTF</h2>
+        <button type="button" class="export-close" id="exportClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="export-section">
+        <h3>缺字补全方案</h3>
+        <label class="export-radio"><input type="radio" name="fillMode" value="blank" checked> 留空（缺字不显示、不嵌入）</label>
+        <label class="export-radio"><input type="radio" name="fillMode" value="default"> 默认字体（缺字用系统默认字体预览，不嵌入导出）</label>
+        <label class="export-radio"><input type="radio" name="fillMode" value="handwrite"> 手写体（用附带的 TTF 补全并嵌入导出）</label>
+        <div class="export-fill-row">
+          <button type="button" class="button" id="fillFontButton">选择手写体 TTF</button>
+          <input type="file" id="fillFontInput" accept=".ttf,.otf" hidden>
+          <span class="export-fill-name" id="fillFontName">未选择</span>
+        </div>
+      </div>
+      <div class="export-section">
+        <h3>中英文预览</h3>
+        <div class="export-preview" id="exportPreviewEn"></div>
+        <div class="export-preview" id="exportPreviewZh"></div>
+        <p class="export-hint">已录入的字用你的手写体；缺字按上面选择的方案显示（“手写体”需先选择 TTF）。</p>
+      </div>
+      <div class="export-section export-note">
+        <p>加粗版打包：技术上可另建一套加粗 face（按更粗的笔画半径生成），用 TrueType Collection（.ttc）把 Regular 与 Bold 放进同一个字体文件；下次打开需解析 TTC 的多个 face 才能识别加粗版（当前导入器只读取单个 face，导出也仅 Regular）。</p>
+      </div>
+      <div class="export-actions">
+        <button type="button" class="button button-primary" id="exportConfirmButton">下载 TTF</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="src/models.js?v=29"></script>
+  <script src="src/charset.js?v=29"></script>
+  <script src="src/geometry.js?v=29"></script>
+  <script src="src/normalizer.js?v=29"></script>
+  <script src="src/font-builder.js?v=29"></script>
+  <script src="vendor/pdf.min.js?v=29"></script>
+  <script src="vendor/pdf.worker.min.js?v=29"></script>
+  <script src="src/docx.js?v=29"></script>
+  <script src="vendor/opentype.min.js?v=29"></script>
+  <script src="src/imported-font.js?v=29"></script>
+  <script src="src/notebook.js?v=29"></script>
+  <script src="src/store.js?v=29"></script>
+  <script src="src/app.js?v=29"></script>
+</body>
+</html>
