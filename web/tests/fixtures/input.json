@@ -358,6 +358,7 @@
   ],
   "font": {
     "familyName": "Fluorine Test",
+    "cjkFamily": "氟测试",
     "now": 1700000000,
     "glyphs": [
       {

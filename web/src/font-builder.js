@@ -328,7 +328,13 @@
     return writer.toBytes();
   }
 
-  function makeOS2Table(averageAdvance, firstChar, lastChar, hasCJK) {
+  function makeOS2Table(averageAdvance, firstChar, lastChar, ranges) {
+    const unicodeRange1 = ranges.unicodeRange1 >>> 0;
+    const unicodeRange2 = ranges.unicodeRange2 >>> 0;
+    const unicodeRange3 = ranges.unicodeRange3 >>> 0;
+    const unicodeRange4 = ranges.unicodeRange4 >>> 0;
+    const codePage1 = ranges.codePage1 >>> 0;
+    const codePage2 = ranges.codePage2 >>> 0;
     const writer = new ByteWriter();
     writer.u16(4);
     writer.i16(averageAdvance);
@@ -343,14 +349,10 @@
     writer.i16(0);
     writer.raw([2, 0, 5, 3, 0, 0, 0, 0, 0, 0]); // PANOSE
 
-    // Unicode ranges (OpenType OS/2 bit positions): Basic Latin(0),
-    // Latin-1 Supplement(1), General Punctuation(31); CJK Symbols and
-    // Punctuation(48) + CJK Unified Ideographs(59) in range2; Halfwidth and
-    // Fullwidth Forms(68) in range3.
-    writer.u32(0x80000003); // Basic Latin + Latin-1 Supplement + General Punctuation.
-    writer.u32(hasCJK ? 0x08010000 : 0); // CJK Symbols/Punctuation + CJK Unified Ideographs.
-    writer.u32(hasCJK ? 0x00000010 : 0); // Halfwidth and Fullwidth Forms.
-    writer.u32(0);
+    writer.u32(unicodeRange1);
+    writer.u32(unicodeRange2);
+    writer.u32(unicodeRange3);
+    writer.u32(unicodeRange4);
     writer.raw(Array.from('FLOR').map(function (c) { return c.charCodeAt(0); }));
     writer.u16(0x0040);
     writer.u16(firstChar);
@@ -360,10 +362,8 @@
     writer.i16(0);
     writer.u16(1000);
     writer.u16(250);
-    // Code page ranges: Latin 1 (bit 0); Simplified Chinese 936 (bit 18) and
-    // Traditional Chinese 950 (bit 20) so Word treats the font as CJK-capable.
-    writer.u32(hasCJK ? 0x00140001 : 0x00000001);
-    writer.u32(0);
+    writer.u32(codePage1);
+    writer.u32(codePage2);
     writer.i16(500);
     writer.i16(700);
     writer.u16(0);
@@ -431,19 +431,40 @@
     return cmap.toBytes();
   }
 
-  function makeNameTable(familyName, postScriptName) {
-    const records = [
-      [1, familyName],
-      [2, 'Regular'],
-      [3, postScriptName + '-1.000'],
-      [4, familyName + ' Regular'],
-      [5, 'Version 1.000'],
-      [6, postScriptName],
+  // Name records for Word: the en-US (0x0409) records carry the Latin family
+  // name and the zh-CN (0x0804) records carry a Chinese family name. Windows and
+  // Word only classify a font as a CJK (Chinese) font - and only offer it in the
+  // East Asian font list - when the name table contains the 2052 language
+  // records (as SimHei / 楷体 / 等线 do). A CJK family additionally expects the
+  // style names (ID 2/4) to mention the script ("雅黑"), so we mirror that.
+  function makeNameTable(latinFamily, postScriptName, options) {
+    const opts = options || {};
+    const cjk = opts.cjk === true;
+    const subfamily = opts.subfamily || 'Regular';
+    // The zh-CN family name follows the Microsoft CJK convention ("微软雅黑",
+    // "等线"): "<Latin family> 手写" so Word shows a distinct Chinese entry.
+    const cjkFamily = cjk ? (opts.cjkFamily || (latinFamily + ' 手写')) : '';
+
+    const entries = [
+      [0x0409, 1, latinFamily],
+      [0x0409, 2, subfamily],
+      [0x0409, 3, postScriptName + '-1.000'],
+      [0x0409, 4, latinFamily + ' ' + subfamily],
+      [0x0409, 5, 'Version 1.000'],
+      [0x0409, 6, postScriptName],
     ];
-    const encoded = records.map(function (entry) {
+    if (cjk) {
+      entries.push(
+        [0x0804, 1, cjkFamily],
+        [0x0804, 2, subfamily],
+        [0x0804, 4, cjkFamily + ' ' + subfamily],
+      );
+    }
+
+    const encoded = entries.map(function (entry) {
       const writer = new ByteWriter();
-      writer.utf16be(entry[1]);
-      return { nameID: entry[0], bytes: writer.toBytes() };
+      writer.utf16be(entry[2]);
+      return { platform: 3, encoding: 1, language: entry[0], nameID: entry[1], bytes: writer.toBytes() };
     });
 
     const stringOffset = 6 + 12 * encoded.length;
@@ -454,19 +475,18 @@
 
     let stringOffsetValue = 0;
     for (const entry of encoded) {
-      writer.u16(3);
-      writer.u16(1);
-      writer.u16(0x0409);
+      writer.u16(entry.platform);
+      writer.u16(entry.encoding);
+      writer.u16(entry.language);
       writer.u16(entry.nameID);
       writer.u16(entry.bytes.length);
       writer.u16(stringOffsetValue);
       stringOffsetValue += entry.bytes.length;
     }
-    for (const entry of encoded) {
-      writer.raw(entry.bytes);
-    }
+    for (const entry of encoded) writer.raw(entry.bytes);
     return writer.toBytes();
   }
+
 
   function makePostTable() {
     const writer = new ByteWriter();
@@ -562,6 +582,113 @@
     let total = 0;
     for (const glyph of glyphs) total += glyph.advanceWidth;
     return clampI16(Math.trunc(total / glyphs.length));
+  }
+
+  // OS/2 ulUnicodeRange bits, in OpenType bit order: bit n belongs to word
+  // floor(n/32) at offset (31 - n%32).
+  const UNICODE_RANGE_BITS = [
+    [0, 0x0000, 0x007f], // Basic Latin
+    [1, 0x0080, 0x00ff], // Latin-1 Supplement
+    [2, 0x0100, 0x017f], // Latin Extended-A
+    [3, 0x0180, 0x024f], // Latin Extended-B
+    [7, 0x0370, 0x03ff], // Greek and Coptic
+    [9, 0x0400, 0x04ff], // Cyrillic
+    [31, 0x2000, 0x206f], // General Punctuation
+    [32, 0x2070, 0x209f], // Superscripts And Subscripts
+    [33, 0x20a0, 0x20cf], // Currency Symbols
+    [35, 0x2100, 0x214f], // Letterlike Symbols
+    [37, 0x2190, 0x21ff], // Arrows
+    [38, 0x2200, 0x22ff], // Mathematical Operators
+    [42, 0x2460, 0x24ff], // Enclosed Alphanumerics
+    [45, 0x25a0, 0x25ff], // Geometric Shapes
+    [46, 0x2600, 0x26ff], // Miscellaneous Symbols
+    [48, 0x3000, 0x303f], // CJK Symbols And Punctuation
+    [49, 0x3040, 0x309f], // Hiragana
+    [50, 0x30a0, 0x30ff], // Katakana
+    [52, 0x3130, 0x318f], // Hangul Compatibility Jamo
+    [54, 0x3200, 0x32ff], // Enclosed CJK Letters And Months
+    [55, 0x3300, 0x33ff], // CJK Compatibility
+    [56, 0xac00, 0xd7af], // Hangul Syllables
+    [59, 0x4e00, 0x9fff], // CJK Unified Ideographs
+    [59, 0x3400, 0x4dbf], // CJK Unified Ideographs Extension A
+    [61, 0xf900, 0xfaff], // CJK Compatibility Ideographs
+    [65, 0xfe10, 0xfe1f], // Vertical Forms
+    [65, 0xfe30, 0xfe4f], // CJK Compatibility Forms
+    [68, 0xff00, 0xffef], // Halfwidth And Fullwidth Forms
+  ];
+
+  // Code page bits: Latin 1 (0), Cyrillic 1251 (2), Greek 1253 (3),
+  // Simplified Chinese GBK/GB2312 936 (18), Big5 950 (20), Japanese 932 (17),
+  // Korean Wansung 949 (19).
+  function computeOS2Ranges(codePoints) {
+    const words = [0, 0, 0, 0];
+    let hasCJK = false;
+    let hasHanzi = false;
+    let hasHangul = false;
+    for (const cp of codePoints) {
+      for (const [bit, start, end] of UNICODE_RANGE_BITS) {
+        if (cp >= start && cp <= end) {
+          // >>> 0 keeps the sign bit (e.g. CJK bit 59) an unsigned high bit.
+          words[Math.floor(bit / 32)] = (words[Math.floor(bit / 32)] | (1 << (31 - (bit % 32)))) >>> 0;
+        }
+      }
+      if (isCJK(cp)) hasCJK = true;
+      if ((cp >= 0x4e00 && cp <= 0x9fff) || (cp >= 0x3400 && cp <= 0x4dbf) ||
+          (cp >= 0xf900 && cp <= 0xfaff)) hasHanzi = true;
+      if (cp >= 0xac00 && cp <= 0xd7af) hasHangul = true;
+    }
+    const codePage1 = hasHanzi
+      ? 0x00140001 // Latin 1 + GB2312/GBK 936 + Big5 950
+      : (hasHangul ? 0x000c0001 : 0x00000001);
+    return {
+      unicodeRange1: words[0] >>> 0,
+      unicodeRange2: words[1] >>> 0,
+      unicodeRange3: words[2] >>> 0,
+      unicodeRange4: words[3] >>> 0,
+      codePage1: codePage1 >>> 0,
+      codePage2: 0,
+      hasCJK: hasCJK || hasHanzi,
+      hasHanzi: hasHanzi,
+    };
+  }
+
+  /* ---- 'meta' table: dlng/slng script declarations ----
+
+  Windows (and Word) consult OS/2 ulUnicodeRange/ulCodePageRange first, but
+  fonts that are meant for a specific script also publish the OpenType 'meta'
+  table's dlng (designed languages) and slng (supported languages) tags. */
+  // opentype.js (and the OpenType spec) expect a 16-byte header:
+  // version, flags, dataMaps offset, data-map count; each map is
+  // tag/offset/length with offsets relative to the table start, and each
+  // payload is UTF-8 text (space/comma separated language tags).
+  function makeMetaTable(dlng, slng) {
+    const entries = [['dlng', dlng]];
+    if (slng) entries.push(['slng', slng]);
+    const payloads = entries.map(function (entry) {
+      const bytes = [];
+      for (const ch of entry[1]) {
+        const code = ch.codePointAt(0);
+        if (code < 0x80) bytes.push(code);
+        else bytes.push(code & 0xff); // language tags are ASCII by design
+      }
+      return { tag: entry[0], data: bytes };
+    });
+    const dataMapsOffset = 16;
+    const payloadStart = dataMapsOffset + 12 * payloads.length;
+    let offset = payloadStart;
+    const writer = new ByteWriter();
+    writer.u32(1); // version
+    writer.u32(0); // flags
+    writer.u32(dataMapsOffset);
+    writer.u32(payloads.length);
+    for (const payload of payloads) {
+      writer.raw(Array.from(payload.tag).map(function (ch) { return ch.charCodeAt(0); }));
+      writer.u32(offset);
+      writer.u32(payload.data.length);
+      offset += payload.data.length;
+    }
+    for (const payload of payloads) writer.raw(payload.data);
+    return writer.toBytes();
   }
 
   function isCJK(codepoint) {
@@ -702,13 +829,14 @@
       codePoints.length ? Math.max.apply(null, codePoints) : 0
     );
     const averageAdvance = averageAdvanceWidth(glyphs);
-    const hasCJK = codePoints.some(isCJK);
+    const ranges = computeOS2Ranges(codePoints);
+    const hasCJK = ranges.hasCJK;
     const maxLeft = leftSideBearings.reduce(function (a, b) { return Math.min(a, b); }, 32767);
     const maxRight = rightSideBearings.reduce(function (a, b) { return Math.min(a, b); }, 32767);
     const maxExtent = xMaxExtents.reduce(function (a, b) { return Math.max(a, b); }, -32768);
 
     const tables = [
-      { tag: 'OS/2', data: makeOS2Table(averageAdvance, firstChar, lastChar, hasCJK) },
+      { tag: 'OS/2', data: makeOS2Table(averageAdvance, firstChar, lastChar, ranges) },
       { tag: 'cmap', data: makeCmapTable(glyphs) },
       { tag: 'glyf', data: build.glyfData },
       { tag: 'head', data: makeHeadTable(timestamp, bounds, build.longLoca) },
@@ -725,9 +853,24 @@
       { tag: 'hmtx', data: makeHmtxTable(glyphs, leftSideBearings) },
       { tag: 'loca', data: build.locaData },
       { tag: 'maxp', data: makeMaxpTable(glyphs.length, maxPoints, maxContours) },
-      { tag: 'name', data: makeNameTable(resolvedFamily, postScriptName) },
+      {
+        tag: 'name',
+        data: makeNameTable(resolvedFamily, postScriptName, {
+          cjk: ranges.hasHanzi,
+          subfamily: options.subfamily,
+          cjkFamily: options.cjkFamily,
+        }),
+      },
       { tag: 'post', data: makePostTable() },
     ];
+    // Script declarations: dlng/slng tell Windows/WPS/Word the font is designed
+    // for Simplified Chinese (the same declaration Microsoft YaHei uses).
+    if (ranges.hasHanzi) {
+      tables.push({
+        tag: 'meta',
+        data: makeMetaTable('zh-Hans', 'Hans, Hant, Latn'),
+      });
+    }
     tables.sort(function (a, b) {
       if (a.tag < b.tag) return -1;
       if (a.tag > b.tag) return 1;

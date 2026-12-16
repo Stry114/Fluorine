@@ -80,6 +80,7 @@ for (const glyph of input.font.glyphs) {
 const font = Fluorine.TrueTypeFontBuilder.makeFontData({
   document: { version: 1, glyphs },
   familyName: input.font.familyName,
+  cjkFamily: input.font.cjkFamily,
   now: new Date(input.font.now * 1000),
 });
 require(font.familyName === expected.font.familyName, `font family ${font.familyName} != ${expected.font.familyName}`);

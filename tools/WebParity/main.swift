@@ -14,6 +14,7 @@ struct Input: Decodable {
     }
     struct FontInput: Decodable {
         let familyName: String
+        let cjkFamily: String?
         let now: Double
         let glyphs: [FontGlyph]
     }
@@ -101,6 +102,7 @@ let document = CaptureDocument(glyphs: documentGlyphs)
 let font = try TrueTypeFontBuilder.makeFontData(
     document: document,
     familyName: input.font.familyName,
+    cjkFamily: input.font.cjkFamily,
     now: Date(timeIntervalSince1970: input.font.now)
 )
 try font.data.write(to: URL(fileURLWithPath: arguments[3]))

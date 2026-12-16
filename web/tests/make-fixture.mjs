@@ -47,7 +47,12 @@ const fontGlyphs = [
 const input = {
   trackpadSize: size,
   cases,
-  font: { familyName: 'Fluorine Test', now: 1700000000, glyphs: fontGlyphs },
+  font: {
+    familyName: 'Fluorine Test',
+    cjkFamily: '氟测试',
+    now: 1700000000,
+    glyphs: fontGlyphs,
+  },
 };
 fs.writeFileSync(path.join(here, 'fixtures', 'input.json'), JSON.stringify(input, null, 2) + '\n');
 console.log('wrote web/tests/fixtures/input.json');

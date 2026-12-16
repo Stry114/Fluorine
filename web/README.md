@@ -44,7 +44,11 @@ Fluorine 的静态网页版：在 iPad 上用 Apple Pencil 写自己的字体，
 - **存储格式与配额**：确认字形时把笔迹压成简化中心线（密度可降约 30 倍；稀疏笔迹保留原始采样），落盘前再把整个状态 **gzip→base64** 后存入 IndexedDB（浏览器不支持压缩时退回纯 JSON）；旧数据首次载入时自动压缩并回写，旧版 localStorage 数据迁移后移除旧键。微调信息（含底稿字的逐字补正）也会持久化。IndexedDB 不可用时退回 localStorage；仍写满时（15 秒内只提示一次）提示导出备份 JSON，不会崩溃。
 - **底稿字体持久化**：导入的底稿 TTF/OTF（≤12MB）的字节也存入 IndexedDB，下次打开自动恢复（状态栏提示“已恢复底稿字体”）；“移除底稿”会同时清除。底稿独有的字在预览里带点状下划线，统计显示为「文段 自录 x / y · 底稿补 n」（“已录入”只统计自录字形），避免把底稿字形误当成已录字形。
 - **导出缺字提示**：导出后若当前文段还有字符没有字形（既未自录、也不在底稿/补全中），状态栏与提示会列出缺失字符，避免拿到“看起来全、实际缺字”的字体。
-- **导出字体的中文兼容**：生成字体时填写 OS/2 `ulUnicodeRange`（增加 CJK 标点、CJK 统一汉字、全角形式）与 `ulCodePageRange`（简体中文 936 / 繁体中文 950），避免 Word 等把字体当成纯西文字体而拒绝用于中文；cmap 同时提供 Unicode BMP 与 Windows BMP 子表。
+- **导出字体的中文兼容（Word 显示在「中文」字体列表）**：生成字体时同时写三类 CJK 元数据——
+  - `name` 表包含 **zh-CN（2052 / 0x804）** 记录（中文族名「氟手写」+ 样式名），这是 Word 判定"中文字体"的关键；仅有 en-US 记录时只会出现在西文字体列表。
+  - OS/2 `ulUnicodeRange` 按实际码位设置（CJK 统一汉字 bit 59、CJK 标点 bit 48、全角形式 bit 68 等），`ulCodePageRange` 设置简体中文 936 + Big5 950。
+  - `meta` 表声明 `dlng=zh-Hans`、`slng=Hans, Hant, Latn`（与微软雅黑一致），采用规范 16 字节头布局，opentype.js 与 CoreText 均可解析。
+  - cmap 同时提供 Unicode BMP 与 Windows BMP(format 4) 子表。macOS 原生版导出使用同一套元数据（`cjkFamily` 参数）。
 - 输入诊断：实时显示 pointerType、pressure、tilt、altitude/azimuth、合并事件数量、采样率与 hover。
 - 安装为 PWA 后可离线打开（需要 HTTPS 或 localhost）。
 

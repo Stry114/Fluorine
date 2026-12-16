@@ -1256,6 +1256,9 @@
         importedGlyphs: buildExportImportedGlyphs(),
         normalizedGlyphs: normalizedGlyphs,
         familyName: 'Fluorine Hand',
+        // CJK naming: zh-CN (2052) name records so Word lists the font under
+        // 中文 (简体) and applies it to Chinese text.
+        cjkFamily: '氟手写',
         now: new Date(),
       });
     } catch (error) {

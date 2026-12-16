@@ -124,6 +124,7 @@ public enum TrueTypeFontBuilder {
         importedGlyphs: [String: ImportedGlyph] = [:],
         normalizedGlyphs: [String: NormalizedGlyph] = [:],
         familyName: String? = nil,
+        cjkFamily: String? = nil,
         now: Date = Date()
     ) throws -> FontDataResult {
         let records = document.glyphs.values
@@ -212,7 +213,7 @@ public enum TrueTypeFontBuilder {
         let firstChar = UInt16(clamping: codePoints.min() ?? 0)
         let lastChar = UInt16(clamping: codePoints.max() ?? 0)
         let averageAdvance = averageAdvanceWidth(of: glyphs)
-        let hasCJK = codePoints.contains(where: isCJK)
+        let ranges = os2Ranges(for: codePoints)
 
         var tables: [PreparedTable] = [
             PreparedTable(
@@ -221,7 +222,7 @@ public enum TrueTypeFontBuilder {
                     averageAdvance: averageAdvance,
                     firstChar: firstChar,
                     lastChar: lastChar,
-                    hasCJK: hasCJK
+                    ranges: ranges
                 )
             ),
             PreparedTable(tag: "cmap", data: makeCmapTable(glyphs: glyphs)),
@@ -269,8 +270,10 @@ public enum TrueTypeFontBuilder {
             PreparedTable(
                 tag: "name",
                 data: makeNameTable(
-                    familyName: resolvedFamily,
-                    postScriptName: postScriptName
+                    latinFamily: resolvedFamily,
+                    postScriptName: postScriptName,
+                    cjk: ranges.hasHanzi,
+                    cjkFamily: cjkFamily
                 )
             ),
             PreparedTable(
@@ -278,6 +281,17 @@ public enum TrueTypeFontBuilder {
                 data: makePostTable()
             )
         ]
+
+        // Script declarations: dlng/slng tell Windows/Word the font is designed
+        // for Simplified Chinese (the same declaration Microsoft YaHei uses).
+        if ranges.hasHanzi {
+            tables.append(
+                PreparedTable(
+                    tag: "meta",
+                    data: makeMetaTable(dlng: "zh-Hans", slng: "Hans, Hant, Latn")
+                )
+            )
+        }
 
         tables.sort { $0.tag < $1.tag }
         let fontData = try assembleFont(tables: tables)
@@ -532,11 +546,67 @@ public enum TrueTypeFontBuilder {
         return data
     }
 
+    private struct OS2Ranges {
+        var unicodeRange1: UInt32
+        var unicodeRange2: UInt32
+        var unicodeRange3: UInt32
+        var unicodeRange4: UInt32
+        var codePage1: UInt32
+        var codePage2: UInt32
+        var hasCJK: Bool
+        var hasHanzi: Bool
+    }
+
+    /// OS/2 ulUnicodeRange bits in OpenType bit order (bit n lives in word
+    /// n/32 at offset 31 - n%32), plus the CJK code pages Word uses to decide
+    /// whether a font may be applied to Chinese text.
+    private static func os2Ranges(for codePoints: [UInt32]) -> OS2Ranges {
+        let bits: [(Int, ClosedRange<UInt32>)] = [
+            (0, 0x0000...0x007F), (1, 0x0080...0x00FF), (2, 0x0100...0x017F),
+            (3, 0x0180...0x024F), (7, 0x0370...0x03FF), (9, 0x0400...0x04FF),
+            (31, 0x2000...0x206F), (32, 0x2070...0x209F), (33, 0x20A0...0x20CF),
+            (35, 0x2100...0x214F), (37, 0x2190...0x21FF), (38, 0x2200...0x22FF),
+            (42, 0x2460...0x24FF), (45, 0x25A0...0x25FF), (46, 0x2600...0x26FF),
+            (48, 0x3000...0x303F), (49, 0x3040...0x309F), (50, 0x30A0...0x30FF),
+            (52, 0x3130...0x318F), (54, 0x3200...0x32FF), (55, 0x3300...0x33FF),
+            (56, 0xAC00...0xD7AF), (59, 0x4E00...0x9FFF), (59, 0x3400...0x4DBF),
+            (61, 0xF900...0xFAFF), (65, 0xFE10...0xFE1F), (65, 0xFE30...0xFE4F),
+            (68, 0xFF00...0xFFEF)
+        ]
+        var words: [UInt32] = [0, 0, 0, 0]
+        var hasCJK = false
+        var hasHanzi = false
+        var hasHangul = false
+        for codepoint in codePoints {
+            for (bit, range) in bits where range.contains(codepoint) {
+                words[bit / 32] |= (1 << UInt32(31 - bit % 32))
+            }
+            if isCJK(codepoint) { hasCJK = true }
+            if (0x4E00...0x9FFF).contains(codepoint)
+                || (0x3400...0x4DBF).contains(codepoint)
+                || (0xF900...0xFAFF).contains(codepoint) {
+                hasHanzi = true
+            }
+            if (0xAC00...0xD7AF).contains(codepoint) { hasHangul = true }
+        }
+        let codePage1: UInt32 = hasHanzi ? 0x0014_0001 : (hasHangul ? 0x000C_0001 : 0x0000_0001)
+        return OS2Ranges(
+            unicodeRange1: words[0],
+            unicodeRange2: words[1],
+            unicodeRange3: words[2],
+            unicodeRange4: words[3],
+            codePage1: codePage1,
+            codePage2: 0,
+            hasCJK: hasCJK || hasHanzi,
+            hasHanzi: hasHanzi
+        )
+    }
+
     private static func makeOS2Table(
         averageAdvance: Int16,
         firstChar: UInt16,
         lastChar: UInt16,
-        hasCJK: Bool
+        ranges: OS2Ranges
     ) -> Data {
         var data = Data()
         data.appendUInt16(4)
@@ -554,13 +624,10 @@ public enum TrueTypeFontBuilder {
         data.appendInt16(0)
         data.append(Data([2, 0, 5, 3, 0, 0, 0, 0, 0, 0])) // PANOSE
 
-        // Unicode ranges: Basic Latin(0), Latin-1 Supplement(1), General
-        // Punctuation(31); CJK Symbols/Punctuation(48) + CJK Unified
-        // Ideographs(59); Halfwidth and Fullwidth Forms(68).
-        data.appendUInt32(0x80000003) // Basic Latin + Latin-1 + General Punctuation.
-        data.appendUInt32(hasCJK ? 0x08010000 : 0) // CJK Symbols/Ideographs.
-        data.appendUInt32(hasCJK ? 0x00000010 : 0) // Halfwidth/Fullwidth Forms.
-        data.appendUInt32(0)
+        data.appendUInt32(ranges.unicodeRange1)
+        data.appendUInt32(ranges.unicodeRange2)
+        data.appendUInt32(ranges.unicodeRange3)
+        data.appendUInt32(ranges.unicodeRange4)
         data.append(contentsOf: Array("FLOR".utf8))
         data.appendUInt16(0x0040)
         data.appendUInt16(firstChar)
@@ -570,15 +637,91 @@ public enum TrueTypeFontBuilder {
         data.appendInt16(0)
         data.appendUInt16(1000)
         data.appendUInt16(250)
-        // Code pages: Latin 1 (bit 0); Simplified Chinese 936 (bit 18) and
-        // Traditional Chinese 950 (bit 20).
-        data.appendUInt32(hasCJK ? 0x00140001 : 0x00000001)
-        data.appendUInt32(0)
+        data.appendUInt32(ranges.codePage1)
+        data.appendUInt32(ranges.codePage2)
         data.appendInt16(500)
         data.appendInt16(700)
         data.appendUInt16(0)
         data.appendUInt16(32)
         data.appendUInt16(0)
+        return data
+    }
+
+    /// 'meta' table with dlng/slng language declarations. Layout matches the
+    /// OpenType spec and opentype.js: a 16-byte header (version, flags,
+    /// dataMaps offset, map count), then tag/offset/length maps whose offsets
+    /// are relative to the table start, then UTF-8 payloads.
+    // Name records for Word: en-US (0x0409) carries the Latin family name and
+    // zh-CN (0x0804) carries a Chinese one. Word only offers a font in the
+    // Chinese font list when the 2052 language records exist (as SimHei does).
+    private static func makeNameTable(
+        latinFamily: String,
+        postScriptName: String,
+        cjk: Bool,
+        cjkFamily: String?
+    ) -> Data {
+        let subfamily = "Regular"
+        let chineseFamily = cjkFamily ?? (latinFamily + " 手写")
+        var entries: [(lang: UInt16, nameID: UInt16, value: String)] = [
+            (0x0409, 1, latinFamily),
+            (0x0409, 2, subfamily),
+            (0x0409, 3, "\(postScriptName)-1.000"),
+            (0x0409, 4, "\(latinFamily) \(subfamily)"),
+            (0x0409, 5, "Version 1.000"),
+            (0x0409, 6, postScriptName)
+        ]
+        if cjk {
+            entries.append(contentsOf: [
+                (lang: 0x0804, nameID: 1, value: chineseFamily),
+                (lang: 0x0804, nameID: 2, value: subfamily),
+                (lang: 0x0804, nameID: 4, value: chineseFamily + " " + subfamily)
+            ])
+        }
+
+        let encoded = entries.map { entry -> (UInt16, UInt16, Data) in
+            (entry.lang, entry.nameID, Data(entry.value.utf16.flatMap(\.bigEndianBytes)))
+        }
+
+        let stringOffset = 6 + 12 * encoded.count
+        var stringStorage = Data()
+        var recordData = Data()
+        recordData.appendUInt16(0)
+        recordData.appendUInt16(UInt16(encoded.count))
+        recordData.appendUInt16(UInt16(stringOffset))
+
+        for (language, nameID, value) in encoded {
+            recordData.appendUInt16(3)
+            recordData.appendUInt16(1)
+            recordData.appendUInt16(language)
+            recordData.appendUInt16(nameID)
+            recordData.appendUInt16(UInt16(value.count))
+            recordData.appendUInt16(UInt16(stringStorage.count))
+            stringStorage.append(value)
+        }
+        recordData.append(stringStorage)
+        return recordData
+    }
+
+    private static func makeMetaTable(dlng: String, slng: String?) -> Data {
+        var entries: [(String, [UInt8])] = [("dlng", Array(dlng.utf8))]
+        if let slng { entries.append(("slng", Array(slng.utf8))) }
+
+        let dataMapsOffset = 16
+        var offset = dataMapsOffset + 12 * entries.count
+        var data = Data()
+        data.appendUInt32(1) // version
+        data.appendUInt32(0) // flags
+        data.appendUInt32(UInt32(dataMapsOffset))
+        data.appendUInt32(UInt32(entries.count))
+        for (tag, bytes) in entries {
+            data.append(contentsOf: Array(tag.utf8))
+            data.appendUInt32(UInt32(offset))
+            data.appendUInt32(UInt32(bytes.count))
+            offset += bytes.count
+        }
+        for (_, bytes) in entries {
+            data.append(contentsOf: bytes)
+        }
         return data
     }
 
@@ -643,42 +786,6 @@ public enum TrueTypeFontBuilder {
         cmap.appendUInt32(subtableOffset)
         cmap.append(subtable)
         return cmap
-    }
-
-    private static func makeNameTable(
-        familyName: String,
-        postScriptName: String
-    ) -> Data {
-        let records: [(UInt16, String)] = [
-            (1, familyName),
-            (2, "Regular"),
-            (3, "\(postScriptName)-1.000"),
-            (4, "\(familyName) Regular"),
-            (5, "Version 1.000"),
-            (6, postScriptName)
-        ]
-        let encoded = records.map { nameID, value in
-            (nameID, Data(value.utf16.flatMap(\.bigEndianBytes)))
-        }
-
-        let stringOffset = 6 + 12 * encoded.count
-        var stringStorage = Data()
-        var recordData = Data()
-        recordData.appendUInt16(0)
-        recordData.appendUInt16(UInt16(encoded.count))
-        recordData.appendUInt16(UInt16(stringOffset))
-
-        for (nameID, value) in encoded {
-            recordData.appendUInt16(3)
-            recordData.appendUInt16(1)
-            recordData.appendUInt16(0x0409)
-            recordData.appendUInt16(nameID)
-            recordData.appendUInt16(UInt16(value.count))
-            recordData.appendUInt16(UInt16(stringStorage.count))
-            stringStorage.append(value)
-        }
-        recordData.append(stringStorage)
-        return recordData
     }
 
     private static func makePostTable() -> Data {
