@@ -180,7 +180,7 @@
           });
           if (!validStrokes.length) continue;
           loaded.glyphs[key] = {
-            character: typeof record.character === 'string' ? record.character : key,
+            character: key,
             strokes: validStrokes,
             trackpadSize: record.trackpadSize &&
               Number.isFinite(record.trackpadSize.width) &&
@@ -682,8 +682,11 @@
       }
       const span = document.createElement('span');
       span.className = 'preview-char';
-      const recorded = hasGlyph(character);
+      const record = state.glyphs[character];
+      const ownRecorded = Boolean(record && record.strokes && record.strokes.length);
+      const recorded = ownRecorded || Boolean(importedFont && importedFont.hasGlyph(character));
       if (!recorded) span.classList.add('missing');
+      else if (!ownRecorded) span.classList.add('base-only');
       const isTarget = position === editIndex && codePoint <= 0xffff;
       if (isTarget) {
         span.classList.add('is-target');
@@ -693,7 +696,11 @@
       // The target renders as a normal character (same style, natural advance);
       // the overlay box only marks its position.
       span.textContent = character;
-      span.title = recorded ? '点击重新录入“' + character + '”' : '点击录入“' + character + '”';
+      span.title = ownRecorded
+        ? '点击重新录入“' + character + '”'
+        : (recorded
+          ? '底稿字形（尚未自录），点击重新录入“' + character + '”'
+          : '点击录入“' + character + '”');
       fragment.appendChild(span);
       if (isTarget) {
         // Zero-size inline-block whose bottom edge sits on the line baseline.
@@ -877,9 +884,17 @@
 
   function renderStats() {
     const unique = uniqueVisibleCharacters(sourceText());
-    const recorded = unique.filter(hasGlyph).length;
+    const ownRecorded = unique.filter(function (ch) {
+      const record = state.glyphs[ch];
+      return Boolean(record && record.strokes && record.strokes.length);
+    }).length;
+    const covered = unique.filter(hasGlyph).length;
+    const baseOnly = covered - ownRecorded;
     els.recordedStat.textContent = '已录入 ' + characterCount() + ' 个字符' +
-      (unique.length ? ' · 文段 ' + recorded + ' / ' + unique.length : '');
+      (unique.length
+        ? ' · 文段 自录 ' + ownRecorded + ' / ' + unique.length +
+          (baseOnly > 0 ? ' · 底稿补 ' + baseOnly : '')
+        : '');
     if (importedFont) {
       els.importedFontLabel.hidden = false;
       els.importedFontLabel.textContent = '底稿：' + importedFont.familyName;
@@ -1257,9 +1272,24 @@
     }
     renderStats();
     updateButtons();
-    setStatus('已导出 ' + filename + '（' + font.glyphCount + ' 个字形，' +
-      (font.data.length / 1024).toFixed(1) + ' KB）。可在“文件”App 的下载目录中找到并安装。');
-    toast('已导出 ' + filename);
+    const coveredCharacters = new Set(font.characters || []);
+    const missingCharacters = uniqueVisibleCharacters(sourceText()).filter(function (ch) {
+      return !coveredCharacters.has(ch);
+    });
+    if (missingCharacters.length) {
+      const sample = missingCharacters.slice(0, 24).join('');
+      setStatus('已导出 ' + filename + '（' + font.glyphCount + ' 个字形，' +
+        (font.data.length / 1024).toFixed(1) + ' KB），但有 ' + missingCharacters.length +
+        ' 个字符没有字形，会按缺字留空：' + sample +
+        (missingCharacters.length > 24 ? '…' : '') +
+        '。请加载底稿字体或选择补全后再导出。');
+      toast('导出的字体缺少 ' + missingCharacters.length + ' 个字符：' + sample +
+        (missingCharacters.length > 24 ? '…' : ''), true);
+    } else {
+      setStatus('已导出 ' + filename + '（' + font.glyphCount + ' 个字形，' +
+        (font.data.length / 1024).toFixed(1) + ' KB）。可在“文件”App 的下载目录中找到并安装。');
+      toast('已导出 ' + filename);
+    }
   }
 
   async function shareFont() {
@@ -1319,7 +1349,7 @@
         const record = parsed.glyphs[key];
         if (!record || !Array.isArray(record.strokes) || !record.strokes.length) continue;
         state.glyphs[key] = {
-          character: typeof record.character === 'string' ? record.character : key,
+          character: key,
           strokes: record.strokes,
           trackpadSize: record.trackpadSize &&
             Number.isFinite(record.trackpadSize.width) &&
@@ -1389,6 +1419,15 @@
       setStatus('已打开底稿字体“' + font.familyName + '”（' + supported +
         ' 个可见 BMP 字符）。新写字形会覆盖同名旧字形，其余旧字形随导出合并。');
       toast('已打开底稿字体：' + font.familyName);
+      if (F.Store && typeof F.Store.saveImportedFont === 'function') {
+        if (buffer.byteLength <= 12 * 1024 * 1024) {
+          F.Store.saveImportedFont({ name: file.name, buffer: buffer }).then(function (ok) {
+            if (!ok) toast('底稿字体未能保存到本地，刷新后需重新打开。', true);
+          });
+        } else {
+          toast('底稿字体超过 12MB，本次会话可用，但不会持久化。');
+        }
+      }
     }).catch(function (error) {
       setStatus('打开底稿字体失败。');
       toast('打开底稿失败：' + (error && error.message ? error.message : error), true);
@@ -1398,6 +1437,9 @@
   function removeImportedFont() {
     if (!importedFont) return;
     importedFont = null;
+    if (F.Store && typeof F.Store.clearImportedFont === 'function') {
+      F.Store.clearImportedFont();
+    }
     clearBasePreviewFont();
     clearQueueIfNeeded();
     renderAll();
@@ -2428,6 +2470,18 @@
   async function init() {
     state = buildState(await F.Store.load());
     compressUncompressedGlyphs();
+    let restoredBase = false;
+    if (F.Store && typeof F.Store.loadImportedFont === 'function') {
+      try {
+        const storedBase = await F.Store.loadImportedFont();
+        if (storedBase && storedBase.buffer) {
+          importedFont = F.ImportedFont.parse(storedBase.buffer, storedBase.name || '底稿字体.ttf');
+          restoredBase = true;
+        }
+      } catch (error) {
+        importedFont = null;
+      }
+    }
     els.paragraphInput.value = state.paragraphText;
     els.strokeWidthInput.value = String(state.strokeWidth);
     els.strokeWidthValue.textContent = String(state.strokeWidth);
@@ -2443,9 +2497,10 @@
     renderAll();
     if (hasAnyGlyph()) rebuildPreviewFont();
 
-    setStatus(state.paragraphText.trim()
+    setStatus((restoredBase ? '已恢复底稿字体“' + importedFont.familyName + '”。' : '') +
+      (state.paragraphText.trim()
       ? '已载入本地保存的文段和字形。'
-      : '未上传文段：已载入默认常用字清单（数字、字母 + 按教材词频排序的常用汉字；符号随文段录入）。打开或粘贴文段可替换它。');
+      : '未上传文段：已载入默认常用字清单（数字、字母 + 按教材词频排序的常用汉字；符号随文段录入）。打开或粘贴文段可替换它。'));
 
     showOnboardStep(1);
     saveStateNow();

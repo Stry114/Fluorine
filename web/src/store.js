@@ -17,6 +17,7 @@
   const STORE = 'kv';
   const KEY = 'state';
   const LEGACY_KEY = 'fluorine.web.v1';
+  const IMPORTED_FONT_KEY = 'importedFont';
 
   let dbPromise = null;
 
@@ -45,22 +46,34 @@
     return dbPromise;
   }
 
-  function idbGet() {
+  function idbGet(key) {
     return openDB().then(function (db) {
       return new Promise(function (resolve, reject) {
         const tx = db.transaction(STORE, 'readonly');
-        const rq = tx.objectStore(STORE).get(KEY);
+        const rq = tx.objectStore(STORE).get(key || KEY);
         rq.onsuccess = function () { resolve(rq.result || null); };
         rq.onerror = function () { reject(rq.error); };
       });
     });
   }
 
-  function idbPut(value) {
+  function idbPut(value, key) {
     return openDB().then(function (db) {
       return new Promise(function (resolve, reject) {
         const tx = db.transaction(STORE, 'readwrite');
-        tx.objectStore(STORE).put(value, KEY);
+        tx.objectStore(STORE).put(value, key || KEY);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+        tx.onabort = function () { reject(tx.error); };
+      });
+    });
+  }
+
+  function idbDelete(key) {
+    return openDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).delete(key);
         tx.oncomplete = function () { resolve(); };
         tx.onerror = function () { reject(tx.error); };
         tx.onabort = function () { reject(tx.error); };
@@ -190,6 +203,35 @@
     return obj;
   }
 
+  // Base (底稿) font persistence: keep the imported TTF/OTF bytes so glyphs that
+  // only exist in the base font survive a page reload / export after reopening.
+  async function loadImportedFont() {
+    try {
+      const value = await idbGet(IMPORTED_FONT_KEY);
+      if (value && value.buffer && typeof value.name === 'string') return value;
+    } catch (error) {
+      // IndexedDB unavailable: base font stays session-only.
+    }
+    return null;
+  }
+
+  async function saveImportedFont(entry) {
+    try {
+      await idbPut(entry, IMPORTED_FONT_KEY);
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  async function clearImportedFont() {
+    try {
+      await idbDelete(IMPORTED_FONT_KEY);
+    } catch (error) {
+      // ignore
+    }
+  }
+
   async function load() {
     try {
       const value = await idbGet();
@@ -234,5 +276,8 @@
     save: save,
     compact: compact,
     expand: expand,
+    loadImportedFont: loadImportedFont,
+    saveImportedFont: saveImportedFont,
+    clearImportedFont: clearImportedFont,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

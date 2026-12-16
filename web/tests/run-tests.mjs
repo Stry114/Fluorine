@@ -97,6 +97,28 @@ if (font.data.length === expectedFont.length) {
   require(firstDifference === -1, `font bytes differ at offset ${firstDifference}`);
 }
 
+// The glyph map key is authoritative: a stale record.character must not move or
+// drop a recorded glyph, and the returned coverage lists it under the key.
+const weirdFont = Fluorine.TrueTypeFontBuilder.makeFontData({
+  document: {
+    version: 1,
+    glyphs: {
+      '我': {
+        character: 'X',
+        strokes: [{ points: [{ x: 200, y: 300 }, { x: 800, y: 400 }] }],
+        trackpadSize: input.trackpadSize,
+        updatedAt: new Date(0).toISOString(),
+      },
+    },
+  },
+  familyName: 'Weird Coverage',
+  now: new Date(0),
+});
+require(weirdFont.characters.includes('我') && !weirdFont.characters.includes('X'),
+  'font builder uses the glyph map key as the authoritative character');
+require(Array.isArray(font.characters) && font.characters.includes('我'),
+  'font builder reports covered characters for export auditing');
+
 // Paragraph planner parity with the Swift verifier's expectations.
 const unique = Fluorine.ParagraphPlanner.uniqueVisibleCharacters('Hello 世界，Hello！');
 require(JSON.stringify(unique) === JSON.stringify(['H', 'e', 'l', 'o', '世', '界', '，', '！']), 'paragraph order and dedup');

@@ -413,6 +413,11 @@ button {
   background: var(--accent-soft);
 }
 
+.paragraph-preview .preview-char.base-only {
+  text-decoration: underline dotted rgba(91, 91, 214, 0.55);
+  text-underline-offset: 3px;
+}
+
 .paragraph-preview .preview-char.edit-line.missing {
   color: rgba(23, 21, 31, 0.28);
 }

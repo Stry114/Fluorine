@@ -610,9 +610,13 @@
 
     const records = sortedByCodePoint(
       Object.keys(document.glyphs || {}).map(function (key) {
-        return document.glyphs[key];
+        const record = document.glyphs[key];
+        if (!record) return null;
+        // The map key is the authoritative character; a stale record.character
+        // must never move/drop a recorded glyph in the exported font.
+        return Object.assign({}, record, { character: key });
       }).filter(function (record) {
-        return record.strokes && record.strokes.length > 0;
+        return record && record.strokes && record.strokes.length > 0;
       })
     );
 
@@ -736,6 +740,11 @@
       familyName: resolvedFamily,
       postScriptName: postScriptName,
       glyphCount: glyphs.length,
+      characters: glyphs.filter(function (glyph) {
+        return glyph.codepoint !== null;
+      }).map(function (glyph) {
+        return String.fromCodePoint(glyph.codepoint);
+      }),
     };
   }
 

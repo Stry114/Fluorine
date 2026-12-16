@@ -42,6 +42,8 @@ Fluorine 的静态网页版：在 iPad 上用 Apple Pencil 写自己的字体，
 - 笔画粗细 20–100 可调（默认 **80**）；笔迹自动保存在浏览器本地（**IndexedDB**，配额远大于 localStorage）；支持 JSON 备份与恢复。
 - **禁用 Safari 双击放大**：`touch-action: manipulation` + `dblclick`/`gesturestart` 阻止默认行为（配合 viewport 的 user-scalable=no）。
 - **存储格式与配额**：确认字形时把笔迹压成简化中心线（密度可降约 30 倍；稀疏笔迹保留原始采样），落盘前再把整个状态 **gzip→base64** 后存入 IndexedDB（浏览器不支持压缩时退回纯 JSON）；旧数据首次载入时自动压缩并回写，旧版 localStorage 数据迁移后移除旧键。微调信息（含底稿字的逐字补正）也会持久化。IndexedDB 不可用时退回 localStorage；仍写满时（15 秒内只提示一次）提示导出备份 JSON，不会崩溃。
+- **底稿字体持久化**：导入的底稿 TTF/OTF（≤12MB）的字节也存入 IndexedDB，下次打开自动恢复（状态栏提示“已恢复底稿字体”）；“移除底稿”会同时清除。底稿独有的字在预览里带点状下划线，统计显示为「文段 自录 x / y · 底稿补 n」（“已录入”只统计自录字形），避免把底稿字形误当成已录字形。
+- **导出缺字提示**：导出后若当前文段还有字符没有字形（既未自录、也不在底稿/补全中），状态栏与提示会列出缺失字符，避免拿到“看起来全、实际缺字”的字体。
 - **导出字体的中文兼容**：生成字体时填写 OS/2 `ulUnicodeRange`（增加 CJK 标点、CJK 统一汉字、全角形式）与 `ulCodePageRange`（简体中文 936 / 繁体中文 950），避免 Word 等把字体当成纯西文字体而拒绝用于中文；cmap 同时提供 Unicode BMP 与 Windows BMP 子表。
 - 输入诊断：实时显示 pointerType、pressure、tilt、altitude/azimuth、合并事件数量、采样率与 hover。
 - 安装为 PWA 后可离线打开（需要 HTTPS 或 localhost）。
@@ -51,7 +53,7 @@ Fluorine 的静态网页版：在 iPad 上用 Apple Pencil 写自己的字体，
 - 旧版本网页版保存的笔迹会在首次载入时自动迁移到 v3 字体坐标格式（v1 先翻转 y，再把旧书写方格坐标按原 guide→font 映射换算到笔记本格），无需清空数据。迁移保留原始书写几何、不再自动校正，旧字可能略小或离基线稍远，可用微调滑块修正或重录。
 - 网页不能直接把字体安装进 iPadOS 系统。导出后文件在“文件”App 的下载目录，需要用字体管理 App 或 `.mobileconfig` 描述文件安装；网页预览则无需安装。
 - 导出的字体只包含你录入（及底稿中保留）的字形，不是完整字库。
-- 底稿字体只保留在当前页面会话内（与 macOS 版一致，重启后需重新打开）；已录制的笔迹会保存在本地。
+- 底稿字体 ≤12MB 时会持久化并在下次打开自动恢复；超过 12MB 或 IndexedDB 不可用时只保留在当前页面会话（与 macOS 版一致），重启后需重新打开。
 - 底稿轮廓会按原生版相同的容差展平为多边形，提示指令（hinting）会丢失；CFF/OTF 也能被读取并作为轮廓合并。
 - Pencil Pro 的挤压、双击、桶滚没有暴露给网页；`twist` 目前不可用。Apple Pencil（USB-C）没有压感。
 - 已知 WebKit 问题：手指或掌缘先接触屏幕时，可能收不到 Pencil 的指针事件（[WebKit bug 269535](https://bugs.webkit.org/show_bug.cgi?id=269535)，已修复于 WebKit 主线，稳定版需以设备实测为准）。请尽量先落笔再放松手掌。
