@@ -770,6 +770,18 @@ button {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   z-index: 8;
+  /* Apple Pencil must never turn taps on the toolbar into text selection,
+     callouts or Scribble handwriting input. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+.float-toolbar * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .ft-btn {

@@ -252,6 +252,7 @@
   let activePointerType = null;
   let lastExportFile = null;
   let lastPreviewSelection = '';
+  let lastTextareaSelection = '';
 
   let normalizeTimer = null;
   let previewTimer = null;
@@ -299,7 +300,7 @@
         return { x: t.x, y: t.y };
       });
     });
-    const advance = Math.max(0, Math.min(4000,
+    const advance = Math.max(F.MIN_ADVANCE_WIDTH || 200, Math.min(4000,
       Math.round(glyph.advanceWidth * adjust.scale + adjust.dx)));
     return { character: character, contours: contours, advanceWidth: advance, adjust: adjust };
   }
@@ -525,9 +526,12 @@
     if (basePreviewBuildingSource === source) return;
     basePreviewBuildingSource = source;
     const family = 'Fluorine Base ' + (++basePreviewGeneration);
-    let buffer = importedFontBuffer;
-    if (!buffer) {
-      // No raw bytes (should not happen): rebuild a full face from outlines.
+    const supportedCount = importedFont.supportedBMPCharacters().length;
+    let buffer = null;
+    if (supportedCount <= 6000) {
+      // Typical base fonts are rebuilt from all outlines: the builder enforces
+      // the 1/5-em minimum advance width, so tiny dots / punctuation stay
+      // clickable in the preview. Every base glyph is included.
       const glyphs = baseImportedGlyphsForPreview();
       if (!Object.keys(glyphs).length) {
         basePreviewBuildingSource = null;
@@ -549,6 +553,14 @@
         built.data.byteOffset,
         built.data.byteOffset + built.data.byteLength
       );
+    } else {
+      // Very large base fonts: use the original bytes (all glyphs, original
+      // metrics) rather than rebuilding tens of thousands of outlines.
+      buffer = importedFontBuffer;
+      if (!buffer) {
+        basePreviewBuildingSource = null;
+        return;
+      }
     }
     let face;
     try {
@@ -2150,6 +2162,17 @@
   function bindEvents() {
     bindCanvas();
 
+    // Apple Pencil Scribble: iPadOS may turn Pencil taps / handwriting into
+    // system text input when the paragraph textarea still has focus, which
+    // steals taps meant for the floating toolbar or canvas. Blur the textarea
+    // whenever the user touches anything else with the Pencil (or a finger).
+    document.addEventListener('pointerdown', function (event) {
+      const active = document.activeElement;
+      if (active !== els.paragraphInput) return;
+      if (event.target === active || (active && active.contains && active.contains(event.target))) return;
+      active.blur();
+    }, true);
+
     els.openTextButton.addEventListener('click', function () {
       els.textFileInput.click();
     });
@@ -2201,6 +2224,7 @@
     els.paragraphInput.addEventListener('input', function () {
       state.paragraphText = els.paragraphInput.value;
       lastPreviewSelection = '';
+      lastTextareaSelection = '';
       clearQueueIfNeeded();
       saveStateNow();
       renderAll();
@@ -2218,13 +2242,42 @@
       }
     });
 
+    // Remember the last text selection made inside the paragraph textarea, so
+    // "重录选区" works whether the user selected text in the textarea (right
+    // panel) or in the preview (left panel). Tapping the button blurs the
+    // textarea and clears the DOM selection, hence these snapshots.
+    function captureTextareaSelection() {
+      const input = els.paragraphInput;
+      if (!input || input.selectionStart == null) return;
+      if (input.selectionEnd > input.selectionStart) {
+        const text = input.value.slice(input.selectionStart, input.selectionEnd);
+        if (text) {
+          lastTextareaSelection = text;
+          lastPreviewSelection = '';
+        }
+      }
+    }
+    ['select', 'keyup', 'pointerup', 'touchend', 'click', 'blur'].forEach(function (name) {
+      els.paragraphInput.addEventListener(name, captureTextareaSelection);
+    });
+
     els.rerecordSelectionButton.addEventListener('click', function () {
-      let selection = window.getSelection ? window.getSelection().toString() : '';
-      if (!selection) selection = lastPreviewSelection;
+      const input = els.paragraphInput;
+      const textareaSelection = input && input.selectionEnd > input.selectionStart
+        ? input.value.slice(input.selectionStart, input.selectionEnd)
+        : '';
+      let selection = '';
+      if (document.activeElement === input && textareaSelection) {
+        selection = textareaSelection;
+      }
+      if (!selection && window.getSelection) selection = window.getSelection().toString();
+      if (!selection) selection = textareaSelection;
+      if (!selection) selection = lastTextareaSelection || lastPreviewSelection;
+      lastTextareaSelection = '';
       lastPreviewSelection = '';
       const queue = uniqueVisibleCharacters(selection);
       if (!queue.length) {
-        toast('请先在段落预览中选中要重新录入的文字。', true);
+        toast('请先在右侧文段输入框或左侧段落预览中选中要重新录入的文字。', true);
         return;
       }
       const positions = queue
@@ -2367,6 +2420,7 @@
       const anchor = selection.anchorNode;
       if (anchor && (anchor === els.paragraphPreview || els.paragraphPreview.contains(anchor))) {
         lastPreviewSelection = selectedText;
+        lastTextareaSelection = '';
       }
     });
 

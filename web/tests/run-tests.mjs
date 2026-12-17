@@ -138,6 +138,18 @@ close(nbLine.bounds.x, 86, 'notebook preserves written left position', 0.5);
 close(nbLine.bounds.y, -14, 'notebook preserves baseline-relative y', 0.5);
 close(nbLine.bounds.height, 28, 'notebook keeps written stroke height', 0.5);
 
+// Minimum advance width: 1/5 of the 1000-unit em keeps dots / punctuation
+// clickable in the preview and prevents zero-width glyphs in exported fonts.
+const tinyDot = NB.buildGlyph([{ points: [{ x: 100, y: 100, pressure: 0.5 }] }], 80, null);
+require(tinyDot && tinyDot.advanceWidth === 200, `tiny glyph advance clamped to 200: ${tinyDot && tinyDot.advanceWidth}`);
+const tinyComma = NB.buildGlyph(
+  [{ points: [{ x: 120, y: 100, pressure: 0.4 }, { x: 130, y: 140, pressure: 0.4 }] }],
+  80,
+  NB.defaultAdjust()
+);
+require(tinyComma && tinyComma.advanceWidth >= 200, `punctuation advance at least 200: ${tinyComma && tinyComma.advanceWidth}`);
+require(Fluorine.MIN_ADVANCE_WIDTH === 200, 'shared minimum advance constant');
+
 // Stored-stroke compaction (quota fix): dense captured points collapse to a
 // simplified centerline and still build the same kind of glyph.
 const denseStroke = {

@@ -328,7 +328,7 @@ public enum TrueTypeFontBuilder {
         return BuiltGlyph(
             codepoint: codepoint,
             contours: integerContours,
-            advanceWidth: resolvedNormalized?.advanceWidth ?? 600,
+            advanceWidth: max(200, resolvedNormalized?.advanceWidth ?? 600),
             data: Data(),
             bounds: integerBounds(integerContours)
         )
@@ -375,7 +375,7 @@ public enum TrueTypeFontBuilder {
         return BuiltGlyph(
             codepoint: codepoint,
             contours: integerContours,
-            advanceWidth: max(0, min(1000, imported.advanceWidth)),
+            advanceWidth: max(200, min(1000, imported.advanceWidth)),
             data: Data(),
             bounds: integerBounds(integerContours)
         )

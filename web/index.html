@@ -10,11 +10,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Fluorine">
-  <link rel="manifest" href="manifest.webmanifest?v=35">
+  <link rel="manifest" href="manifest.webmanifest?v=36">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <title>Fluorine Web · 用手写生成字体</title>
-  <link rel="stylesheet" href="styles.css?v=35">
+  <link rel="stylesheet" href="styles.css?v=36">
 </head>
 <body>
   <header class="topbar">
@@ -55,11 +55,11 @@
         </select>
       </div>
 
-      <textarea id="paragraphInput" class="paragraph-input" rows="4" spellcheck="false" placeholder="在这里粘贴或输入文段，也可以打开 TXT / Markdown / DOCX / PDF。&#10;录入队列会按字符在文段中首次出现的顺序生成。&#10;留空时使用默认常用字清单（数字、字母 + 按教材词频排序的常用汉字；符号随文段录入）。"></textarea>
+      <textarea id="paragraphInput" class="paragraph-input" rows="4" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="在这里粘贴或输入文段，也可以打开 TXT / Markdown / DOCX / PDF。&#10;录入队列会按字符在文段中首次出现的顺序生成。&#10;留空时使用默认常用字清单（数字、字母 + 按教材词频排序的常用汉字；符号随文段录入）。"></textarea>
 
       <div class="preview-actions">
         <button type="button" class="button button-primary" id="startNextButton">录入下一个未录入字符</button>
-        <button type="button" class="button" id="rerecordSelectionButton">重录选区</button>
+        <button type="button" class="button" id="rerecordSelectionButton" title="先在右侧文段输入框或左侧段落预览中选中文字，再点这里重录">重录选区</button>
         <span class="recorded-stat" id="recordedStat">已录入 0 个字符</span>
       </div>
 
@@ -247,19 +247,19 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="src/models.js?v=35"></script>
-  <script src="src/charset.js?v=35"></script>
-  <script src="src/presets.js?v=35"></script>
-  <script src="src/geometry.js?v=35"></script>
-  <script src="src/normalizer.js?v=35"></script>
-  <script src="src/font-builder.js?v=35"></script>
-  <script src="vendor/pdf.min.js?v=35"></script>
-  <script src="vendor/pdf.worker.min.js?v=35"></script>
-  <script src="src/docx.js?v=35"></script>
-  <script src="vendor/opentype.min.js?v=35"></script>
-  <script src="src/imported-font.js?v=35"></script>
-  <script src="src/notebook.js?v=35"></script>
-  <script src="src/store.js?v=35"></script>
-  <script src="src/app.js?v=35"></script>
+  <script src="src/models.js?v=36"></script>
+  <script src="src/charset.js?v=36"></script>
+  <script src="src/presets.js?v=36"></script>
+  <script src="src/geometry.js?v=36"></script>
+  <script src="src/normalizer.js?v=36"></script>
+  <script src="src/font-builder.js?v=36"></script>
+  <script src="vendor/pdf.min.js?v=36"></script>
+  <script src="vendor/pdf.worker.min.js?v=36"></script>
+  <script src="src/docx.js?v=36"></script>
+  <script src="vendor/opentype.min.js?v=36"></script>
+  <script src="src/imported-font.js?v=36"></script>
+  <script src="src/notebook.js?v=36"></script>
+  <script src="src/store.js?v=36"></script>
+  <script src="src/app.js?v=36"></script>
 </body>
 </html>

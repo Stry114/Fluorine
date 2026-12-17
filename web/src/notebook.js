@@ -21,6 +21,7 @@
   // The written horizontal position (left side bearing) is never shifted, and no
   // extra right bearing is added, so consecutive glyphs pack exactly as written.
   const MAX_ADVANCE = 4000;
+  const MIN_ADVANCE = (global.Fluorine && global.Fluorine.MIN_ADVANCE_WIDTH) || 200;
 
   function clampAdjust(adjust) {
     const source = adjust || {};
@@ -176,7 +177,7 @@
     const bounds = boundsOfContours(contours);
     // advance = ink right edge (rounded like the exported integer contours), so
     // the next glyph origin lands exactly on this ink's right edge.
-    const advance = Math.min(MAX_ADVANCE, Math.max(0, Math.round(bounds.maxX)));
+    const advance = Math.min(MAX_ADVANCE, Math.max(MIN_ADVANCE, Math.round(bounds.maxX)));
 
     return {
       contours: contours,

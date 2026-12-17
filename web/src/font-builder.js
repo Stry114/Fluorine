@@ -171,10 +171,11 @@
         return contour.length >= 3;
       });
 
+    const minAdvance = (global.Fluorine && global.Fluorine.MIN_ADVANCE_WIDTH) || 200;
     return {
       codepoint: codepoint,
       contours: integerContours,
-      advanceWidth: resolved ? resolved.advanceWidth : 600,
+      advanceWidth: Math.max(minAdvance, resolved ? resolved.advanceWidth : 600),
       data: null,
       bounds: integerBounds(integerContours),
     };
@@ -196,7 +197,10 @@
     return {
       codepoint: codepoint,
       contours: integerContours,
-      advanceWidth: Math.max(0, Math.min(1000, imported.advanceWidth)),
+      advanceWidth: Math.max(
+        (global.Fluorine && global.Fluorine.MIN_ADVANCE_WIDTH) || 200,
+        Math.min(1000, imported.advanceWidth)
+      ),
       data: null,
       bounds: integerBounds(integerContours),
     };

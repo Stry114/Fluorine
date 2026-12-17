@@ -7,6 +7,12 @@
 
   const Fluorine = global.Fluorine || (global.Fluorine = {});
 
+  // Minimum advance width (font units, em = 1000): 1/5 of the standard width.
+  // Keeps tiny dots / punctuation clickable in the writable preview and avoids
+  // zero-width glyphs in exported fonts.
+  const MIN_ADVANCE_WIDTH = 200;
+  Fluorine.MIN_ADVANCE_WIDTH = MIN_ADVANCE_WIDTH;
+
   const WritingGuide = {
     // A physically square writing guide in normalized trackpad coordinates.
     square: function (trackpadSize) {
