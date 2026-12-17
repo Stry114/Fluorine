@@ -18,8 +18,8 @@ Fluorine 的静态网页版：在 iPad 上用 Apple Pencil 写自己的字体，
 
 - 打开或粘贴文段：TXT、Markdown、DOCX（浏览器内解包读取 `word/document.xml`）、**PDF**（vendored pdf.js 提取文字，含中文 CMap/ToUnicode；扫描件/图片型 PDF 无文字时会提示）。全部在浏览器内完成，无后端。
 - 按字符在文段中首次出现的顺序生成待录入队列；点击段落中的字或队列项可重新录入。
-- **未上传文段时使用默认常用字清单**作为输入序列：数字 `0-9`、大小写字母，再加按参考教材字频降序排列的前 1000 个常用汉字，以及**常用标点符号**（每个标点插在前几行文字的中间、每行一个，不再单独占一行）；共 1083 字。词频统计合并三本教材（药理学.pdf、病理生理学.pdf、局部解剖学（第10版）.pdf），**每本书先除以该书汉字总数（相对频率）再相加**，以抵消各书总篇幅不同带来的影响；合并 2613 个不同字，前 1000 字覆盖加权词频约 96.3%。清单以可读行排布在预览中；打开或粘贴文段后即被替换。数据见 `src/charset.js`，可用 `scripts/generate-web-charset.py [--top N] [--out PATH] [PDF ...]` 重新统计生成。
-- **启动引导弹窗**：先选「继续录入（读取浏览器缓存）/ 打开底稿字体 TTF / 从头开始」，再选「打开文稿（TXT / MD / DOCX / PDF）/ 从默认医学高频字表开始」；若缓存中已有文稿且选择了继续录入，则跳过第二步。
+- **未上传文段时使用默认常用字清单**作为输入序列：数字 `0-9`、大小写字母，再加按笔记字频降序排列的前 1000 个常用汉字，以及**常用标点符号**（每个标点插在前几行文字的中间、每行一个，不再单独占一行）；共 1083 字。词频统计来自本地 Obsidian Vault（默认 `/Users/strylee/Documents/Obsidian Vault`）：扫描库内 156 个 Markdown 笔记（排除隐藏目录和 `AGENTS.md`），共 242115 个汉字、2355 个不同汉字，取出现次数前 1000 个字（并列按 Unicode 码位排序），覆盖全部笔记汉字频次的 95.1%。清单以可读行排布在预览中；打开或粘贴文段后即被替换。数据见 `src/charset.js`，可用 `scripts/generate-web-charset.py [--notes-dir DIR] [--top N] [--out PATH]` 重新统计；传入 PDF 路径则使用旧的三本教材「每本书先除以该书汉字总数再相加」统计方式。
+- **启动引导弹窗**：先选「继续录入（读取浏览器缓存）/ 打开底稿字体 TTF / 从头开始」，再选「打开文稿（TXT / MD / DOCX / PDF）/ 从 Obsidian 笔记高频字表开始」；若缓存中已有文稿且选择了继续录入，则跳过第二步。
 - **预设文段「药理学药名全集」**：从《药理学》教材中英文名词对照索引提取的 1156 条药名（每行一个）。可在引导弹窗第二步或文段面板的「预设文段」下拉中切换；选择后作为普通文段，可编辑、可随时切回默认高频字表。数据见 `src/presets.js`，由 `scripts/generate-web-presets.py` 生成。
 - Apple Pencil 书写：`PointerEvent` 采集，支持压感、倾斜、合并事件（`getCoalescedEvents`）和悬停诊断；默认忽略手指，作为掌托抑制。
 - **防抖平滑（可开关 + 幅度可调，默认开、50%）**：采集时对采样点做低通（EMA，α = 1 − 平滑幅度/100，下限 0.05）抑制手抖；幅度越大越平滑（0% 不额外平滑、90% 最强）。预览与导出共用同一份稳定后的笔迹（所见即所得）。设置行「防抖平滑」复选框与「平滑幅度」滑块控制。
@@ -98,7 +98,7 @@ Fluorine 的静态网页版：在 iPad 上用 Apple Pencil 写自己的字体，
 | 文件 | 对应原生实现 |
 | --- | --- |
 | `src/models.js` | `Models.swift`、`ParagraphPlanner.swift` |
-| `src/charset.js` | 默认常用字清单（数字/字母/符号 + 教材词序汉字），由 `scripts/generate-web-charset.py` 生成 |
+| `src/charset.js` | 默认常用字清单（数字/字母/符号 + Obsidian 笔记词序汉字），由 `scripts/generate-web-charset.py` 生成 |
 | `src/presets.js` | 内置预设文段：药理学药名全集（1156 条），由 `scripts/generate-web-presets.py` 生成 |
 | `src/geometry.js` | `StrokeGeometry.swift` |
 | `src/notebook.js` | 网页版「笔记本格」几何：原样保留笔迹 + 微调变换 + 旧格式迁移（网页版书写/导出走这条路径） |

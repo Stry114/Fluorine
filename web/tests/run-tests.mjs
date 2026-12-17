@@ -233,7 +233,8 @@ require(nbFont.data.length > 500 && nbFont.glyphCount === 3, 'notebook metrics b
 const DC = Fluorine.DefaultCharset;
 require(DC.characters.length === 1083, `default charset size ${DC.characters.length} != 1083`);
 require(DC.characters[0] === '0' && DC.characters.includes('A') && DC.characters.includes('a'), 'digits precede letters');
-require(DC.characters.indexOf('的') === 65 && DC.hanzi[0] === '的', 'hanzi ordered by textbook frequency (的 first)');
+require(DC.hanzi.length === 1000 && new Set(DC.hanzi).size === 1000, 'default hanzi list has 1000 distinct characters');
+require(DC.hanzi[0] === '性' && DC.hanzi[1] === '血', 'hanzi ordered by Obsidian note frequency (性, 血 first)');
 require(['，', '。', '、', '；', '：', '！', '？'].every(function (p) { return DC.characters.includes(p); }),
   'common punctuation included in the default list');
 require(DC.sequence.split('\n')[0] === '01234，56789', 'punctuation inserted inside the first row (one per line)');

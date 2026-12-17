@@ -960,7 +960,7 @@
   function renderAll() {
     els.paragraphInput.value = state.paragraphText;
     els.paragraphName.textContent = state.paragraphName ||
-      (state.paragraphText.trim() ? '未命名文段' : '默认常用字清单');
+      (state.paragraphText.trim() ? '未命名文段' : 'Obsidian 笔记高频字表');
     els.presetSelect.value = state.paragraphText.trim() === ''
       ? 'default'
       : (F.Presets && state.paragraphText === F.Presets.drugs.text ? 'drugs' : 'custom');
@@ -2587,7 +2587,7 @@
     setStatus((restoredBase ? '已恢复底稿字体“' + importedFont.familyName + '”。' : '') +
       (state.paragraphText.trim()
       ? '已载入本地保存的文段和字形。'
-      : '未上传文段：已载入默认常用字清单（数字、字母 + 按教材词频排序的常用汉字；符号随文段录入）。打开或粘贴文段可替换它。'));
+      : '未上传文段：已载入 Obsidian 笔记高频字表（数字、字母 + 按笔记字频排序的前 1000 个常用汉字；符号随文段录入）。打开或粘贴文段可替换它。'));
 
     showOnboardStep(1);
     saveStateNow();

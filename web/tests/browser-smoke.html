@@ -82,7 +82,7 @@
       now: new Date(1700000200 * 1000),
     });
     check(nbFont.data.length > 500 && nbFont.glyphCount === 3, 'notebook metrics build a TTF in the browser');
-    check(F.DefaultCharset.characters.length === 1083 && F.DefaultCharset.hanzi[0] === '的', 'default common-character list loaded (frequency-ordered hanzi + inline punctuation)');
+    check(F.DefaultCharset.characters.length === 1083 && F.DefaultCharset.hanzi.length === 1000 && F.DefaultCharset.hanzi[0] === '性', 'default common-character list loaded (Obsidian-note frequency-ordered hanzi + inline punctuation)');
     check(F.Presets && F.Presets.drugs.text.split('\n').length === 1156, 'drug-name preset loaded (1156 names)');
 
     const pdfBytes = new Uint8Array(await (await fetch('fixtures/sample.pdf')).arrayBuffer());
