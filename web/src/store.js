@@ -254,21 +254,43 @@
     return null;
   }
 
-  async function save(state) {
+  // Saves are serialized: gzip is asynchronous, and without ordering an older
+  // snapshot could finish after a newer one and overwrite it. That made glyphs
+  // recorded just before a reload disappear from storage ("some characters
+  // missing after reopening"). The compact snapshot is taken synchronously at
+  // call time; writes then run strictly in call order so the newest state wins.
+  let saveChain = Promise.resolve();
+  let saveSequence = 0;
+  let lastWrittenSequence = 0;
+
+  function save(state) {
     const data = compact(state);
-    const wrapped = await encode(data);
-    try {
-      await idbPut(wrapped);
-      try { global.localStorage.removeItem(LEGACY_KEY); } catch (error) { /* ignore */ }
-      return { ok: true, backend: 'indexeddb' };
-    } catch (error) {
-      try {
-        global.localStorage.setItem(LEGACY_KEY, JSON.stringify(wrapped));
-        return { ok: true, backend: 'localstorage' };
-      } catch (quotaError) {
-        return { ok: false, error: quotaError };
+    const sequence = ++saveSequence;
+    const run = saveChain.then(async function () {
+      if (sequence < lastWrittenSequence) {
+        return { ok: true, skipped: true };
       }
-    }
+      const wrapped = await encode(data);
+      if (sequence < lastWrittenSequence) {
+        return { ok: true, skipped: true };
+      }
+      try {
+        await idbPut(wrapped);
+        lastWrittenSequence = sequence;
+        try { global.localStorage.removeItem(LEGACY_KEY); } catch (error) { /* ignore */ }
+        return { ok: true, backend: 'indexeddb' };
+      } catch (error) {
+        try {
+          global.localStorage.setItem(LEGACY_KEY, JSON.stringify(wrapped));
+          lastWrittenSequence = sequence;
+          return { ok: true, backend: 'localstorage' };
+        } catch (quotaError) {
+          return { ok: false, error: quotaError };
+        }
+      }
+    });
+    saveChain = run.catch(function () { return null; });
+    return run;
   }
 
   Fluorine.Store = {

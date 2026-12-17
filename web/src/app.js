@@ -230,8 +230,9 @@
   let basePreviewFace = null;
   let basePreviewFamily = '';
   let basePreviewGeneration = 0;
-  let basePreviewKey = '';
-  let basePreviewBuildingKey = '';
+  let basePreviewSource = null;
+  let basePreviewBuildingSource = null;
+  let importedFontBuffer = null;
 
   // Position-faithful editing: editIndex is the exact occurrence being edited.
   let editIndex = -1;
@@ -305,15 +306,24 @@
 
   function importedGlyphsForFont() {
     if (!importedFont) return {};
+    const supported = importedFont.supportedBMPCharacters();
+    const result = {};
+    // Export the whole base font, not just the characters that happen to be in
+    // the current paragraph. Bases are typically 1000-2000 glyphs; only very
+    // large fonts fall back to the referenced subset to keep export bounded.
+    if (supported.length <= 6000) {
+      for (const character of supported) {
+        const recorded = state.glyphs[character];
+        if (recorded && recorded.strokes && recorded.strokes.length) continue;
+        const glyph = adjustedImportedGlyph(character);
+        if (glyph) result[character] = glyph;
+      }
+      return result;
+    }
     const keep = new Set([' ']);
     for (const character of uniqueVisibleCharacters(sourceText())) keep.add(character);
     for (const character of Object.keys(state.glyphs)) keep.add(character);
-    for (const character of F.GlyphCatalog.defaultCharacters) keep.add(character);
-    const supported = importedFont.supportedBMPCharacters();
-    if (supported.length <= 1024) {
-      for (const character of supported) keep.add(character);
-    }
-    const result = {};
+    for (const character of F.DefaultCharset.characters) keep.add(character);
     for (const character of keep) {
       const recorded = state.glyphs[character];
       if (recorded && recorded.strokes && recorded.strokes.length) continue;
@@ -478,20 +488,17 @@
     return result;
   }
 
-  function basePreviewKeyValue() {
-    if (!importedFont) return '';
-    return importedFont.familyName + '|' + importedFont.fileName + '|' +
-      uniqueVisibleCharacters(sourceText()).join('') + '|' +
-      F.GlyphCatalog.defaultCharacters.join('');
-  }
-
+  // The base (底稿) preview face is created directly from the imported font
+  // bytes, so it contains EVERY glyph of the base font. Earlier versions built
+  // a subset from the current paragraph + a small ASCII list: characters that
+  // were pasted into the text later, or base glyphs outside the paragraph,
+  // stayed in the system fallback font until some action rebuilt the face, and
+  // were dropped from exports. A raw FontFace also preserves the original
+  // outlines instead of using the flattened copies.
   function baseImportedGlyphsForPreview() {
     const result = {};
     if (!importedFont) return result;
-    const keep = new Set();
-    for (const ch of uniqueVisibleCharacters(sourceText())) keep.add(ch);
-    for (const ch of F.GlyphCatalog.defaultCharacters) keep.add(ch);
-    for (const ch of keep) {
+    for (const ch of importedFont.supportedBMPCharacters()) {
       const glyph = importedFont.glyph(ch);
       if (glyph) result[ch] = glyph;
     }
@@ -499,8 +506,8 @@
   }
 
   function clearBasePreviewFont() {
-    basePreviewKey = '';
-    basePreviewBuildingKey = '';
+    basePreviewSource = null;
+    basePreviewBuildingSource = null;
     if (basePreviewFace) {
       try { document.fonts.delete(basePreviewFace); } catch (error) { /* ignore */ }
       basePreviewFace = null;
@@ -513,53 +520,63 @@
       clearBasePreviewFont();
       return;
     }
-    const key = basePreviewKeyValue();
-    if (basePreviewFamily && basePreviewKey === key) return;
-    if (basePreviewBuildingKey === key) return;
-    basePreviewKey = key;
-    basePreviewBuildingKey = key;
-    const glyphs = baseImportedGlyphsForPreview();
-    if (!Object.keys(glyphs).length) {
-      clearBasePreviewFont();
-      basePreviewKey = key;
-      basePreviewBuildingKey = key;
-      return;
+    const source = importedFont;
+    if (basePreviewFamily && basePreviewSource === source) return;
+    if (basePreviewBuildingSource === source) return;
+    basePreviewBuildingSource = source;
+    const family = 'Fluorine Base ' + (++basePreviewGeneration);
+    let buffer = importedFontBuffer;
+    if (!buffer) {
+      // No raw bytes (should not happen): rebuild a full face from outlines.
+      const glyphs = baseImportedGlyphsForPreview();
+      if (!Object.keys(glyphs).length) {
+        basePreviewBuildingSource = null;
+        return;
+      }
+      let built;
+      try {
+        built = F.TrueTypeFontBuilder.makeFontData({
+          document: { version: 1, glyphs: {} },
+          importedGlyphs: glyphs,
+          familyName: family,
+          now: new Date(),
+        });
+      } catch (error) {
+        basePreviewBuildingSource = null;
+        return;
+      }
+      buffer = built.data.buffer.slice(
+        built.data.byteOffset,
+        built.data.byteOffset + built.data.byteLength
+      );
     }
-    let font;
-    try {
-      font = F.TrueTypeFontBuilder.makeFontData({
-        document: { version: 1, glyphs: {} },
-        importedGlyphs: glyphs,
-        familyName: 'Fluorine Base ' + (++basePreviewGeneration),
-        now: new Date(),
-      });
-    } catch (error) {
-      basePreviewBuildingKey = '';
-      return;
-    }
-    const family = font.familyName;
     let face;
     try {
-      face = new FontFace(family, font.data.buffer.slice(
-        font.data.byteOffset,
-        font.data.byteOffset + font.data.byteLength
-      ));
+      face = new FontFace(family, buffer.slice(0));
     } catch (error) {
-      basePreviewBuildingKey = '';
+      basePreviewBuildingSource = null;
       return;
     }
     face.load().then(function (loaded) {
-      basePreviewBuildingKey = '';
-      if (basePreviewKey !== key) return;
+      if (basePreviewBuildingSource === source) basePreviewBuildingSource = null;
+      if (importedFont !== source) return;
       if (basePreviewFace) {
         try { document.fonts.delete(basePreviewFace); } catch (error) { /* ignore */ }
       }
       try { document.fonts.add(loaded); } catch (error) { /* ignore */ }
       basePreviewFace = loaded;
       basePreviewFamily = family;
+      basePreviewSource = source;
       updatePreviewFontStack();
+      // If the dynamic preview face has not loaded yet, its own load will
+      // call updatePreviewFontStack() with the current base family.
     }).catch(function () {
-      basePreviewBuildingKey = '';
+      if (basePreviewBuildingSource === source) basePreviewBuildingSource = null;
+      // Retry once shortly in case the font engine was busy / temporarily
+      // refused to load the face; otherwise the next action will retry.
+      setTimeout(function () {
+        if (importedFont === source && basePreviewSource !== source) ensureBasePreviewFont();
+      }, 1200);
     });
   }
 
@@ -1414,6 +1431,7 @@
     file.arrayBuffer().then(function (buffer) {
       const font = F.ImportedFont.parse(buffer, file.name);
       importedFont = font;
+      importedFontBuffer = buffer;
       clearBasePreviewFont();
       clearQueueIfNeeded();
       renderAll();
@@ -1440,6 +1458,7 @@
   function removeImportedFont() {
     if (!importedFont) return;
     importedFont = null;
+    importedFontBuffer = null;
     if (F.Store && typeof F.Store.clearImportedFont === 'function') {
       F.Store.clearImportedFont();
     }
@@ -2449,6 +2468,16 @@
       });
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (registration) {
         registration.update().catch(function () {});
+        // Long-lived tablet tabs (iPad Safari keeps pages open for days) would
+        // otherwise never look for a newer deployment. Check periodically and
+        // whenever the page returns to the foreground.
+        const checkForUpdate = function () {
+          registration.update().catch(function () {});
+        };
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') checkForUpdate();
+        });
+        setInterval(checkForUpdate, 5 * 60 * 1000);
       }).catch(function (error) {
         console.warn('Service worker registration failed', error);
       });
@@ -2478,6 +2507,7 @@
       try {
         const storedBase = await F.Store.loadImportedFont();
         if (storedBase && storedBase.buffer) {
+          importedFontBuffer = storedBase.buffer;
           importedFont = F.ImportedFont.parse(storedBase.buffer, storedBase.name || '底稿字体.ttf');
           restoredBase = true;
         }
