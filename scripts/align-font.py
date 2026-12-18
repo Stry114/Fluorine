@@ -52,6 +52,7 @@ def align_font(
     center_y=None,
     family=None,
     cjk_family=None,
+    postscript_name=None,
     version=None,
 ):
     font = TTFont(input_path)
@@ -129,7 +130,9 @@ def align_font(
     if family or cjk_family:
         new_family = family or "Fluorine Hand Aligned"
         new_cjk = cjk_family or new_family
-        new_postscript = "".join(ch for ch in new_family if ch.isalnum() or ch in "-_")
+        new_postscript = postscript_name or "".join(
+            ch for ch in new_family if ch.isalnum() or ch in "-_"
+        )
         name_table = font["name"]
         subfamilies = {}
         for record in name_table.names:
@@ -182,6 +185,7 @@ def main():
     parser.add_argument("--center-y", type=int, default=None, help="vertical ink centre (default: source median)")
     parser.add_argument("--family", default=None, help="rename the Latin family")
     parser.add_argument("--cjk-family", default=None, help="rename the zh-CN family")
+    parser.add_argument("--postscript-name", default=None, help="PostScript name, e.g. Fluorine-Hand")
     parser.add_argument("--version", default=None, help="font version, e.g. 1.100")
     args = parser.parse_args()
     align_font(
@@ -193,6 +197,7 @@ def main():
         center_y=args.center_y,
         family=args.family,
         cjk_family=args.cjk_family,
+        postscript_name=args.postscript_name,
         version=args.version,
     )
 
