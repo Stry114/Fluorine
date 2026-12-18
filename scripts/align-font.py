@@ -8,9 +8,11 @@ Alignment rule (defaults):
   * the ink bounding box centre is moved horizontally into the middle of its
     cell and vertically to the median source centre (the set keeps its natural
     baseline position);
-  * a hanzi cell is at least 1 em (1000 units). A glyph whose ink is wider than
-    that gets extra advance width (ink width + 20 units on each side) so wide
-    characters never overlap their neighbours.
+  * each hanzi cell is trimmed to its ink width plus a fixed side bearing on
+    both sides (default 40 units each = 80-unit gap). Narrow characters no
+    longer sit in an oversized 1 em cell, while every glyph keeps equal
+    white space on its left and right and stays centred in its own cell.
+    Wide characters automatically get a wider cell so neighbours never overlap.
 
 Optional gentle shrinking: pass --min-scale 0.90 (with the default --box 0.90)
 to shrink glyphs that exceed the 90% box, but never by more than 10% and never
@@ -46,7 +48,7 @@ def align_font(
     output_path,
     box_fraction=0.90,
     min_scale=1.0,
-    side_bearing=20,
+    side_bearing=40,
     center_y=None,
     family=None,
     cjk_family=None,
@@ -96,7 +98,7 @@ def align_font(
         source_cx = (glyph.xMin + glyph.xMax) / 2
         source_cy = (glyph.yMin + glyph.yMax) / 2
         new_width = width * scale
-        advance = max(upem, math.ceil(new_width) + 2 * side_bearing)
+        advance = math.ceil(new_width) + 2 * side_bearing
         target_center_x = advance / 2
         coordinates = glyph.coordinates
         for index, (x, y) in enumerate(coordinates):
@@ -176,7 +178,7 @@ def main():
     parser.add_argument("output")
     parser.add_argument("--box", type=float, default=0.90, help="shrink target: longest ink side / em (default 0.90; only used with --min-scale < 1)")
     parser.add_argument("--min-scale", type=float, default=1.0, help="smallest allowed scale; 1.0 = no scaling (default)")
-    parser.add_argument("--side-bearing", type=int, default=20, help="minimum side bearing for wide glyphs (default 20)")
+    parser.add_argument("--side-bearing", type=int, default=40, help="white space kept on each side of a hanzi (default 40 units)")
     parser.add_argument("--center-y", type=int, default=None, help="vertical ink centre (default: source median)")
     parser.add_argument("--family", default=None, help="rename the Latin family")
     parser.add_argument("--cjk-family", default=None, help="rename the zh-CN family")
