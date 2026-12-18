@@ -153,7 +153,7 @@ tools/WebParity/        Swift ↔ Web 对照工具
 ./scripts/verify-web-browser.sh   # 无头浏览器冒烟（FontFace / DOCX / PDF / 字体导入）
 ./scripts/verify.sh               # 原生版验证
 ./scripts/generate-web-charset.py # 重新统计默认字表（默认统计 Obsidian 笔记；传 PDF 则走三本教材统计，需 PyMuPDF）
-./scripts/align-font.py           # 对导出 TTF 的汉字做 90% em 对齐与 1em 字距处理（需 fonttools）
+./scripts/align-font.py           # 对齐导出 TTF 的汉字：默认保留原大小、居中并保证至少 1em 字距；--min-scale 0.90 可让超大字形最多缩小 10%（需 fonttools）
 ```
 
 浏览器冒烟在受限环境可设 `FLUORINE_CHROME_NO_SANDBOX=1`。

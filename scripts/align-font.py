@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
-"""Normalise the hanzi of a handwritten TTF and give them consistent spacing.
+"""Align the hanzi of a handwritten TTF and give them consistent spacing.
 
 Alignment rule (defaults):
-  * every CJK unified/extension/compatibility glyph is uniformly scaled (aspect
-    ratio preserved) so that its ink bounding box's longest side is 90% of the
-    em square (900 units in a 1000-unit font);
-  * the ink bounding box centre is moved to x = em/2 and to the median source
-    vertical centre (so the whole set keeps its natural baseline position);
-  * every hanzi gets an advance width of exactly 1 em (1000), so characters
-    sit in uniform full-width cells; the glyph centre is also the cell centre.
+  * no scaling: every hanzi keeps the size the writer gave it (characters with
+    many strokes naturally read larger and must not be shrunk into a uniform
+    box; sparse characters must not be enlarged either);
+  * the ink bounding box centre is moved horizontally into the middle of its
+    cell and vertically to the median source centre (the set keeps its natural
+    baseline position);
+  * a hanzi cell is at least 1 em (1000 units). A glyph whose ink is wider than
+    that gets extra advance width (ink width + 20 units on each side) so wide
+    characters never overlap their neighbours.
+
+Optional gentle shrinking: pass --min-scale 0.90 (with the default --box 0.90)
+to shrink glyphs that exceed the 90% box, but never by more than 10% and never
+above 100%. This keeps stroke-weight differences mostly intact.
 
 Non-hanzi glyphs (Latin, digits, punctuation) are left untouched.
 
@@ -16,10 +22,11 @@ Requires fontTools (`python3 -m pip install fonttools`).
 
 Usage:
   python3 scripts/align-font.py IN.ttf OUT.ttf
-  python3 scripts/align-font.py IN.ttf OUT.ttf --box 0.90 \
+  python3 scripts/align-font.py IN.ttf OUT.ttf --min-scale 0.90 \
       --family "Fluorine Hand Aligned" --cjk-family "氟手写对齐"
 """
 import argparse
+import math
 import statistics
 import sys
 
@@ -38,9 +45,12 @@ def align_font(
     input_path,
     output_path,
     box_fraction=0.90,
+    min_scale=1.0,
+    side_bearing=20,
     center_y=None,
     family=None,
     cjk_family=None,
+    version=None,
 ):
     font = TTFont(input_path)
     upem = font["head"].unitsPerEm
@@ -60,8 +70,6 @@ def align_font(
             )
 
     target = upem * box_fraction
-    target_advance = upem
-    target_center_x = upem / 2
     if center_y is None:
         centers = []
         for _, glyph_name in hanzi:
@@ -70,6 +78,7 @@ def align_font(
                 centers.append((glyph.yMin + glyph.yMax) / 2)
         center_y = round(statistics.median(centers))
 
+    scaled_count = 0
     for _, glyph_name in hanzi:
         glyph = glyf[glyph_name]
         if glyph.numberOfContours == 0:
@@ -78,9 +87,17 @@ def align_font(
         height = glyph.yMax - glyph.yMin
         if width <= 0 or height <= 0:
             continue
-        scale = target / max(width, height)
+        if min_scale < 1.0:
+            scale = max(min_scale, min(1.0, target / max(width, height)))
+        else:
+            scale = 1.0
+        if scale < 1.0:
+            scaled_count += 1
         source_cx = (glyph.xMin + glyph.xMax) / 2
         source_cy = (glyph.yMin + glyph.yMax) / 2
+        new_width = width * scale
+        advance = max(upem, math.ceil(new_width) + 2 * side_bearing)
+        target_center_x = advance / 2
         coordinates = glyph.coordinates
         for index, (x, y) in enumerate(coordinates):
             coordinates[index] = (
@@ -88,7 +105,7 @@ def align_font(
                 round((y - source_cy) * scale + center_y),
             )
         glyph.recalcBounds(glyf)
-        hmtx[glyph_name] = (target_advance, glyph.xMin)
+        hmtx[glyph_name] = (advance, glyph.xMin)
 
     nonempty = [name for name in glyph_order if glyf[name].numberOfContours != 0]
     head = font["head"]
@@ -130,18 +147,23 @@ def align_font(
             elif record.nameID == 6:
                 record.string = new_postscript.encode("utf-16-be")
             elif record.nameID == 3:
-                record.string = (new_postscript + "-1.000").encode("utf-16-be")
+                record.string = (new_postscript + "-" + (version or "1.000")).encode(
+                    "utf-16-be"
+                )
+            elif record.nameID == 5 and version:
+                record.string = ("Version " + version).encode("utf-16-be")
+
+    if version:
+        font["head"].fontRevision = float(version)
 
     font.save(output_path)
     print(
-        "aligned %d hanzi: box %.0f/%.0f (%.0f%%), advance %d, centre x=%.0f y=%d -> %s"
+        "aligned %d hanzi: min-scale %.2f (scaled %d), min advance %d, centre y=%d -> %s"
         % (
             len(hanzi),
-            target,
+            min_scale,
+            scaled_count,
             upem,
-            box_fraction * 100,
-            target_advance,
-            target_center_x,
             center_y,
             output_path,
         )
@@ -152,18 +174,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input")
     parser.add_argument("output")
-    parser.add_argument("--box", type=float, default=0.90, help="longest ink side / em (default 0.90)")
+    parser.add_argument("--box", type=float, default=0.90, help="shrink target: longest ink side / em (default 0.90; only used with --min-scale < 1)")
+    parser.add_argument("--min-scale", type=float, default=1.0, help="smallest allowed scale; 1.0 = no scaling (default)")
+    parser.add_argument("--side-bearing", type=int, default=20, help="minimum side bearing for wide glyphs (default 20)")
     parser.add_argument("--center-y", type=int, default=None, help="vertical ink centre (default: source median)")
     parser.add_argument("--family", default=None, help="rename the Latin family")
     parser.add_argument("--cjk-family", default=None, help="rename the zh-CN family")
+    parser.add_argument("--version", default=None, help="font version, e.g. 1.100")
     args = parser.parse_args()
     align_font(
         args.input,
         args.output,
         box_fraction=args.box,
+        min_scale=args.min_scale,
+        side_bearing=args.side_bearing,
         center_y=args.center_y,
         family=args.family,
         cjk_family=args.cjk_family,
+        version=args.version,
     )
 
 
