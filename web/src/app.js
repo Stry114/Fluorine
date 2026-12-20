@@ -107,10 +107,8 @@
     docPresetDefault: document.getElementById('docPresetDefault'),
     docPresetDrugs: document.getElementById('docPresetDrugs'),
     docTextInfo: document.getElementById('docTextInfo'),
-    paragraphName: document.getElementById('paragraphName'),
     paragraphInput: document.getElementById('paragraphInput'),
     startNextButton: document.getElementById('startNextButton'),
-    recordedStat: document.getElementById('recordedStat'),
     selectionHint: document.getElementById('selectionHint'),
     selectionCount: document.getElementById('selectionCount'),
     paragraphPreview: document.getElementById('paragraphPreview'),
@@ -176,7 +174,6 @@
     onboardOpenDoc: document.getElementById('onboardOpenDoc'),
     onboardDefault: document.getElementById('onboardDefault'),
     onboardDrugs: document.getElementById('onboardDrugs'),
-    importedFontLabel: document.getElementById('importedFontLabel'),
     removeFontButton: document.getElementById('removeFontButton'),
     shareButton: document.getElementById('shareButton'),
     diagPanel: document.getElementById('diagPanel'),
@@ -1183,27 +1180,6 @@
   }
 
   function renderStats() {
-    const unique = uniqueVisibleCharacters(sourceText());
-    const ownRecorded = unique.filter(function (ch) {
-      const record = state.glyphs[ch];
-      return Boolean(record && record.strokes && record.strokes.length);
-    }).length;
-    const covered = unique.filter(hasGlyph).length;
-    const baseOnly = covered - ownRecorded;
-    els.recordedStat.textContent = '已录入 ' + characterCount() + ' 个字符' +
-      (unique.length
-        ? ' · 文段 自录 ' + ownRecorded + ' / ' + unique.length +
-          (baseOnly > 0 ? ' · 底稿补 ' + baseOnly : '')
-        : '');
-    if (importedFont) {
-      els.importedFontLabel.hidden = false;
-      els.importedFontLabel.textContent = '底稿：' + importedFont.familyName;
-      els.importedFontLabel.title = importedFont.fileName || importedFont.familyName;
-    } else {
-      els.importedFontLabel.hidden = true;
-      els.importedFontLabel.textContent = '';
-      els.importedFontLabel.title = '';
-    }
     els.removeFontButton.hidden = !importedFont;
     els.exportButton.disabled = !hasAnyGlyph();
     els.shareButton.hidden = !lastExportFile;
@@ -1235,8 +1211,6 @@
   function renderAll() {
     els.paragraphInput.value = state.paragraphText ||
       (docDialogShowsDefault && !els.docDialog.hidden ? sourceText() : '');
-    els.paragraphName.textContent = state.paragraphName ||
-      (state.paragraphText.trim() ? '未命名文段' : '医学常用字表');
     if (els.docTextInfo) {
       els.docTextInfo.textContent = uniqueVisibleCharacters(sourceText()).length + ' 个不同字符';
     }
