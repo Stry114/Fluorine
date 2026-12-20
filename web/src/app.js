@@ -216,6 +216,7 @@
       canvasScale: 0.5,
       previewFontSize: DEFAULT_PREVIEW_FONT_SIZE,
       importedAdjust: {},
+      removedBaseGlyphs: {},
       fontMetadata: defaultFontMetadata(),
     };
   }
@@ -300,6 +301,11 @@
       if (typeof parsed.paragraphText === 'string') loaded.paragraphText = parsed.paragraphText;
       if (typeof parsed.paragraphName === 'string') loaded.paragraphName = parsed.paragraphName;
       loaded.fontMetadata = normalizeFontMetadata(parsed.fontMetadata);
+      if (parsed.removedBaseGlyphs && typeof parsed.removedBaseGlyphs === 'object') {
+        for (const key of Object.keys(parsed.removedBaseGlyphs)) {
+          if (parsed.removedBaseGlyphs[key] && F.isSingleScalar(key)) loaded.removedBaseGlyphs[key] = true;
+        }
+      }
       if (parsed.glyphs && typeof parsed.glyphs === 'object') {
         for (const key of Object.keys(parsed.glyphs)) {
           const record = parsed.glyphs[key];
@@ -414,14 +420,26 @@
     els.statusLine.textContent = message || '';
   }
 
+  function isBaseGlyphRemoved(character) {
+    return Boolean(state.removedBaseGlyphs && state.removedBaseGlyphs[character]);
+  }
+
+  function hasBaseGlyph(character) {
+    return Boolean(importedFont && !isBaseGlyphRemoved(character) && importedFont.hasGlyph(character));
+  }
+
   function hasGlyph(character) {
     const record = state.glyphs[character];
     if (record && record.strokes && record.strokes.length) return true;
-    return Boolean(importedFont && importedFont.hasGlyph(character));
+    return hasBaseGlyph(character);
   }
 
   function hasAnyGlyph() {
-    return characterCount() > 0 || Boolean(importedFont);
+    if (characterCount() > 0) return true;
+    if (!importedFont) return false;
+    return importedFont.supportedBMPCharacters().some(function (character) {
+      return !isBaseGlyphRemoved(character);
+    });
   }
 
   // Imported (base) glyph contours with the per-character fine-tuning applied,
@@ -454,6 +472,7 @@
     // large fonts fall back to the referenced subset to keep export bounded.
     if (supported.length <= 6000) {
       for (const character of supported) {
+        if (isBaseGlyphRemoved(character)) continue;
         const recorded = state.glyphs[character];
         if (recorded && recorded.strokes && recorded.strokes.length) continue;
         const glyph = adjustedImportedGlyph(character);
@@ -466,6 +485,7 @@
     for (const character of Object.keys(state.glyphs)) keep.add(character);
     for (const character of F.DefaultCharset.characters) keep.add(character);
     for (const character of keep) {
+      if (isBaseGlyphRemoved(character)) continue;
       const recorded = state.glyphs[character];
       if (recorded && recorded.strokes && recorded.strokes.length) continue;
       const glyph = adjustedImportedGlyph(character);
@@ -618,14 +638,28 @@
   // preview face so adjusting them does not rebuild the large base face.
   function previewImportedOverrides() {
     const result = {};
-    if (!importedFont || !state.importedAdjust) return result;
-    for (const ch of Object.keys(state.importedAdjust)) {
+    if (!importedFont) return result;
+    if (state.importedAdjust) {
+      for (const ch of Object.keys(state.importedAdjust)) {
+        if (isBaseGlyphRemoved(ch)) continue;
+        const record = state.glyphs[ch];
+        if (record && record.strokes && record.strokes.length) continue;
+        const adjust = F.NotebookMetrics.clampAdjust(state.importedAdjust[ch]);
+        if (adjust.dx === 0 && adjust.dy === 0 && adjust.scale === 1 && !adjust.trailing) continue;
+        const glyph = adjustedImportedGlyph(ch);
+        if (glyph) result[ch] = glyph;
+      }
+    }
+    // The cached base preview face still contains every imported glyph. A
+    // blank override masks a single deleted base glyph in the dynamic face,
+    // which sits above the base face in the preview font stack.
+    for (const ch of Object.keys(state.removedBaseGlyphs || {})) {
+      if (!state.removedBaseGlyphs[ch]) continue;
       const record = state.glyphs[ch];
       if (record && record.strokes && record.strokes.length) continue;
-      const adjust = F.NotebookMetrics.clampAdjust(state.importedAdjust[ch]);
-      if (adjust.dx === 0 && adjust.dy === 0 && adjust.scale === 1 && !adjust.trailing) continue;
-      const glyph = adjustedImportedGlyph(ch);
-      if (glyph) result[ch] = glyph;
+      const glyph = importedFont.glyph(ch);
+      if (!glyph) continue;
+      result[ch] = { character: ch, contours: [], advanceWidth: glyph.advanceWidth };
     }
     return result;
   }
@@ -854,7 +888,7 @@
       span.className = 'preview-char';
       const record = state.glyphs[character];
       const ownRecorded = Boolean(record && record.strokes && record.strokes.length);
-      const recorded = ownRecorded || Boolean(importedFont && importedFont.hasGlyph(character));
+      const recorded = ownRecorded || hasBaseGlyph(character);
       if (!recorded) span.classList.add('missing');
       else if (!ownRecorded) span.classList.add('base-only');
       const isTarget = position === editIndex && codePoint <= 0xffff;
@@ -987,7 +1021,7 @@
         scheduleSave();
         refreshNormalized(target);
         schedulePreviewFontRebuild();
-      } else if (target && importedFont && importedFont.hasGlyph(target)) {
+      } else if (target && hasBaseGlyph(target)) {
         // Imported (base-font) glyphs have no stroke record; keep their tweak
         // separately and apply it when building the preview/export font.
         state.importedAdjust[target] = {
@@ -1071,7 +1105,7 @@
     }
     const record = state.glyphs[target];
     if (!record || !record.strokes || !record.strokes.length) {
-      toast(importedFont && importedFont.hasGlyph(target)
+      toast(hasBaseGlyph(target)
         ? '当前字来自底稿字体，暂时只能对齐手写录入的汉字。'
         : '当前字还没有录入，先写好这个字再自动对齐。', true);
       return;
@@ -1485,7 +1519,7 @@
     if (draftStrokes.length || currentStroke) return true;
     if (previewSelectionRange()) return true;
     const target = targetCharacter();
-    if (target && state.glyphs[target]) return true;
+    if (target && hasGlyph(target)) return true;
     if (lastPreviewSelection || lastTextareaSelection) return true;
     if (els.paragraphInput && els.paragraphInput.selectionEnd > els.paragraphInput.selectionStart) return true;
     return Boolean(window.getSelection && window.getSelection().toString().trim());
@@ -1495,11 +1529,19 @@
     let changed = false;
     let cleared = 0;
     for (const ch of characters) {
-      if (state.glyphs[ch]) {
+      const hadOwn = Boolean(state.glyphs[ch]);
+      const hadBase = Boolean(importedFont && importedFont.hasGlyph(ch) && !isBaseGlyphRemoved(ch));
+      if (hadOwn) {
         delete state.glyphs[ch];
-        cleared += 1;
         changed = true;
       }
+      // An imported base glyph has no stroke record, so mask it in the working
+      // font. This makes the character missing again and removes it from export.
+      if (hadBase) {
+        state.removedBaseGlyphs[ch] = true;
+        changed = true;
+      }
+      if (hadOwn || hadBase) cleared += 1;
       if (state.importedAdjust && state.importedAdjust[ch]) {
         delete state.importedAdjust[ch];
         changed = true;
@@ -1559,7 +1601,7 @@
     // No range: the character currently being edited can have its saved record
     // removed in place. Keep its edit index so the next stroke rewrites it.
     const target = targetCharacter();
-    if (target && state.glyphs[target]) {
+    if (target && hasGlyph(target)) {
       removeStoredGlyphRecords([target]);
       resetDraft();
       sessionIsRerecord = true;
@@ -1892,6 +1934,8 @@
       const font = F.ImportedFont.parse(buffer, file.name);
       importedFont = font;
       importedFontBuffer = buffer;
+      state.removedBaseGlyphs = {};
+      saveStateNow();
       clearBasePreviewFont();
       clearQueueIfNeeded();
       renderAll();
@@ -1919,6 +1963,8 @@
     if (!importedFont) return;
     importedFont = null;
     importedFontBuffer = null;
+    state.removedBaseGlyphs = {};
+    saveStateNow();
     if (F.Store && typeof F.Store.clearImportedFont === 'function') {
       F.Store.clearImportedFont();
     }
@@ -2244,7 +2290,7 @@
     if (normalizedGlyphs[target]) {
       return { target: target, glyph: normalizedGlyphs[target], source: 'recorded' };
     }
-    if (importedFont) {
+    if (hasBaseGlyph(target)) {
       const imported = adjustedImportedGlyph(target);
       if (imported) {
         return {
@@ -2883,7 +2929,9 @@
 
   function fontCharacterStats() {
     const ownSet = new Set(Object.keys(state.glyphs));
-    const baseChars = importedFont ? importedFont.supportedBMPCharacters() : [];
+    const baseChars = importedFont
+      ? importedFont.supportedBMPCharacters().filter(function (character) { return !isBaseGlyphRemoved(character); })
+      : [];
     let baseOnly = 0;
     const all = new Set(ownSet);
     for (const character of baseChars) {

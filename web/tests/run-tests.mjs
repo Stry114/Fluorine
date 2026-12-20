@@ -331,6 +331,10 @@ require(metadataCompact.fontMetadata.familyName === 'Store Font' &&
 const metadataExpanded = store.expand(JSON.parse(JSON.stringify(metadataCompact)));
 require(metadataExpanded.fontMetadata.cjkFamily === '存储字体' &&
   metadataExpanded.fontMetadata.copyright === 'Test', 'store expand keeps font metadata');
+const baseRemovalCompact = store.compact(Object.assign({}, storeState, { removedBaseGlyphs: { 'A': true } }));
+require(baseRemovalCompact.removedBaseGlyphs.A === true, 'store compact keeps removed base glyphs');
+const baseRemovalExpanded = store.expand(JSON.parse(JSON.stringify(baseRemovalCompact)));
+require(baseRemovalExpanded.removedBaseGlyphs.A === true, 'store expand keeps removed base glyphs');
 const legacyRoundtrip = store.expand(JSON.parse(JSON.stringify(storeState)));
 require(legacyRoundtrip.glyphs.a.strokes[0].points[0].time === 123, 'store expand passes legacy objects through');
 
