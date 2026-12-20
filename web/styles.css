@@ -4795,3 +4795,67 @@ body {
     grid-column: auto;
   }
 }
+
+/* Two-step writing coach: a small floating guide anchored to the task. */
+.writing-coach {
+  position: absolute;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 10px 24px -12px rgba(35, 36, 120, 0.6);
+  transition: visibility 120ms ease;
+  animation: writing-coach-bob 1.9s ease-in-out infinite;
+}
+
+.writing-coach[hidden] {
+  display: none;
+}
+
+.writing-coach::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: rotate(45deg);
+}
+
+.writing-coach[data-mode="write"]::after {
+  left: -4px;
+  top: 50%;
+  margin-top: -5px;
+}
+
+.writing-coach[data-mode="submit"]::after {
+  left: 50%;
+  bottom: -4px;
+  margin-left: -5px;
+}
+
+@keyframes writing-coach-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .writing-coach {
+    animation: none;
+  }
+}

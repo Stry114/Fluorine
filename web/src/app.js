@@ -134,6 +134,8 @@
     previewFontSizeInput: document.getElementById('previewFontSizeInput'),
     previewFontSizeValue: document.getElementById('previewFontSizeValue'),
     floatToolbar: document.getElementById('floatToolbar'),
+    writingCoach: document.getElementById('writingCoach'),
+    writingCoachText: document.getElementById('writingCoachText'),
     ftConfirm: document.getElementById('ftConfirm'),
     ftUndo: document.getElementById('ftUndo'),
     ftRewrite: document.getElementById('ftRewrite'),
@@ -1201,6 +1203,7 @@
     els.exportButton.disabled = !hasAnyGlyph();
     els.resetAllButton.disabled = characterCount() === 0 && draftStrokes.length === 0;
     els.shareButton.hidden = !lastExportFile;
+    updateWritingCoach();
   }
 
   function renderAll() {
@@ -1838,6 +1841,69 @@
 
   /* ---------------- Writable preview overlay and input ---------------- */
 
+  // A two-step coach shown only for a fresh font: highlight -> write -> submit.
+  function updateWritingCoach() {
+    if (!els.writingCoach) return;
+    let mode = '';
+    if (targetCharacter() && characterCount() === 0) {
+      mode = draftStrokes.length ? 'submit' : 'write';
+    }
+    if (!mode) {
+      els.writingCoach.hidden = true;
+      els.writingCoach.removeAttribute('data-mode');
+      return;
+    }
+    els.writingCoachText.textContent = mode === 'submit' ? '点击提交' : '在高亮框内书写';
+    els.writingCoach.dataset.mode = mode;
+    els.writingCoach.hidden = false;
+    positionWritingCoach();
+  }
+
+  function positionWritingCoach() {
+    const coach = els.writingCoach;
+    if (!coach || coach.hidden) return;
+    const panel = els.paragraphPreview.parentElement;
+    const panelRect = panel.getBoundingClientRect();
+    const previewRect = els.paragraphPreview.getBoundingClientRect();
+    const mode = coach.dataset.mode;
+    let anchor;
+    if (mode === 'submit') {
+      if (!els.floatToolbar.offsetWidth || els.floatToolbar.style.display === 'none') {
+        coach.style.visibility = 'hidden';
+        return;
+      }
+      anchor = els.ftConfirm.getBoundingClientRect();
+    } else {
+      if (els.writingCanvas.style.display === 'none') {
+        coach.style.visibility = 'hidden';
+        return;
+      }
+      anchor = els.writingCanvas.getBoundingClientRect();
+    }
+    if (anchor.bottom <= previewRect.top || anchor.top >= previewRect.bottom) {
+      coach.style.visibility = 'hidden';
+      return;
+    }
+    coach.style.visibility = 'visible';
+    const width = coach.offsetWidth;
+    const height = coach.offsetHeight;
+    let left;
+    let top;
+    if (mode === 'submit') {
+      left = anchor.left + anchor.width / 2 - width / 2;
+      top = anchor.top - height - 10;
+    } else {
+      left = anchor.right + 14;
+      top = anchor.top + (anchor.height - height) / 2;
+    }
+    const minLeft = panelRect.left + 10;
+    const maxLeft = panelRect.right - width - 10;
+    if (maxLeft >= minLeft) left = Math.max(minLeft, Math.min(left, maxLeft));
+    top = Math.max(panelRect.top + 6, top);
+    coach.style.left = (left - panelRect.left) + 'px';
+    coach.style.top = (top - panelRect.top) + 'px';
+  }
+
   // Capture scale stays at the live preview text size (1 em = 1000 units) so ink
   // and template render at text scale. Only the visual hint box and the capture
   // margin are enlarged, signalling that writing may spill slightly outside.
@@ -1869,6 +1935,7 @@
       canvas.style.display = 'none';
       els.baselineRule.style.display = 'none';
       els.floatToolbar.style.display = 'none';
+      positionWritingCoach();
       return;
     }
     // Reserve enough top padding for the floating toolbar above a first-line
@@ -1898,6 +1965,7 @@
     const markerVisible = canvasRect.bottom > containerRect.top && canvasRect.top < containerRect.bottom;
     if (!markerVisible) {
       toolbar.style.display = 'none';
+      positionWritingCoach();
       return;
     }
     toolbar.style.display = 'inline-flex';
@@ -1914,6 +1982,7 @@
     topViewport = Math.max(4, Math.min(topViewport, window.innerHeight - tbHeight - 4));
     toolbar.style.left = (leftViewport - panelRect.left) + 'px';
     toolbar.style.top = (topViewport - panelRect.top) + 'px';
+    positionWritingCoach();
   }
 
   function updateCanvasSize() {

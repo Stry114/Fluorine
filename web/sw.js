@@ -1,5 +1,5 @@
 /* Fluorine Web offline shell. Bump CACHE_VERSION when static assets change. */
-const CACHE_VERSION = 'fluorine-web-v61';
+const CACHE_VERSION = 'fluorine-web-v62';
 const ASSETS = [
   './',
   './index.html',

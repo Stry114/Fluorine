@@ -346,7 +346,7 @@ for (const id of ['confirmButton', 'alignCurrentButton', 'alignAllButton',
   'docDialog', 'docChooseFileButton', 'rerecordSelectionButton', 'floatToolbar',
   'correctionCanvas', 'queueChips', 'helpDialog', 'helpButtonTop', 'helpButtonFile',
   'saveButtonTop', 'openMetadataButton', 'metadataDialog', 'metadataFamilyInput',
-  'fontInfoFamily', 'fontInfoCharacterCount']) {
+  'fontInfoFamily', 'fontInfoCharacterCount', 'writingCoach', 'writingCoachText']) {
   require(indexHtml.includes(`id="${id}"`), `UI control is present: #${id}`);
 }
 require(!indexHtml.includes('id="presetSelect"'), 'old right-side preset select was removed');
