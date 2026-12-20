@@ -2878,3 +2878,190 @@ body.onboarding-open {
     row-gap: 4px;
   }
 }
+
+/* Tools group: two shallow rows, with toggles as icon-over-label tiles. */
+.ribbon-strip .rb-tools-stack {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  min-height: 0;
+}
+
+.rb-tools-line {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+}
+
+.ribbon-strip .rb-tools-line .rb-icon-btn {
+  width: 29px;
+  height: 27px;
+  border-radius: 7px;
+}
+
+.ribbon-strip .rb-tools-line .rb-icon-btn .rb-svg {
+  width: 19px;
+  height: 19px;
+}
+
+.ribbon-strip .rb-tools-line .rb-dropdown-toggle {
+  min-height: 27px;
+  padding: 3px 6px;
+}
+
+.ribbon-strip .rb-tools-line .rb-mini-divider {
+  height: 18px;
+  margin: 0 3px;
+}
+
+.rb-toggle {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-width: 39px;
+  min-height: 40px;
+  padding: 2px 4px 1px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--ink-soft);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.rb-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rb-toggle .rb-icon {
+  width: 21px;
+  height: 21px;
+}
+
+.rb-toggle .rb-svg {
+  width: 20px;
+  height: 20px;
+}
+
+.rb-toggle:hover {
+  border-color: rgba(91, 91, 214, 0.18);
+  background: var(--accent-soft);
+}
+
+.rb-toggle input:checked ~ .rb-icon {
+  border-radius: 6px;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.rb-toggle input:checked ~ .rb-label {
+  color: var(--accent-strong);
+}
+
+.rb-toggle:focus-within,
+.rb-toggle:hover {
+  outline: none;
+}
+
+.rb-toggle:has(input:focus-visible) {
+  outline: 3px solid rgba(91, 91, 214, 0.32);
+  outline-offset: 2px;
+}
+
+.ribbon-strip .rb-diag-btn {
+  min-width: 37px;
+  min-height: 40px;
+  gap: 0;
+  padding: 2px 4px 1px;
+  font-size: 10.5px;
+}
+
+.ribbon-strip .rb-diag-btn .rb-icon {
+  width: 21px;
+  height: 21px;
+}
+
+.ribbon-strip .rb-diag-btn .rb-svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Responsive overflow tabs: rightmost groups turn into tabs first. */
+.ribbon-strip.is-measuring {
+  flex-wrap: nowrap !important;
+}
+
+.ribbon-strip.is-measuring > * {
+  flex: 0 0 auto !important;
+}
+
+.ribbon-strip .is-ribbon-hidden {
+  display: none !important;
+}
+
+.ribbon-overflow-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  flex: 0 0 auto;
+  align-self: center;
+  margin-left: 8px;
+}
+
+.ribbon-overflow-tabs[hidden] {
+  display: none;
+}
+
+.ribbon-overflow-tab,
+.ribbon-overflow-back {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 5px 10px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ribbon-overflow-tab:hover,
+.ribbon-overflow-back:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.ribbon-overflow-tab.is-active {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: rgba(91, 91, 214, 0.2);
+}
+
+.ribbon-overflow-back {
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 4px 7px;
+}
+
+.ribbon-overflow-back[hidden] {
+  display: none;
+}
+
+.ribbon-strip {
+  flex-wrap: nowrap;
+}

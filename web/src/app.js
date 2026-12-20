@@ -195,6 +195,7 @@
     state.strokeWidth = clampStrokeWidth(value);
     els.strokeWidthInput.value = String(state.strokeWidth);
     els.strokeWidthValue.textContent = String(state.strokeWidth);
+    scheduleRibbonOverflow();
     scheduleSave();
     redrawCanvas();
     if (normalizeTimer) clearTimeout(normalizeTimer);
@@ -217,6 +218,7 @@
     state.previewFontSize = clampPreviewFontSize(value);
     els.previewFontSizeInput.value = String(state.previewFontSize);
     els.previewFontSizeValue.textContent = state.previewFontSize + 'px';
+    scheduleRibbonOverflow();
     scheduleSave();
     applyPreviewFontSize();
     updateCanvasSize();
@@ -2476,6 +2478,134 @@
     }
   }
 
+  /* ---------------- Responsive ribbon overflow ---------------- */
+
+  let ribbonGroupEls = [];
+  let ribbonDividerEls = [];
+  let ribbonCollapsedIndexes = new Set();
+  let ribbonActiveIndex = null;
+  let ribbonLayoutFrame = 0;
+  let ribbonLastWidth = -1;
+
+  function applyRibbonVisibility() {
+    if (!ribbonGroupEls.length) return;
+    let previousVisible = false;
+    for (let i = 0; i < ribbonGroupEls.length; i += 1) {
+      const visible = ribbonActiveIndex === null
+        ? !ribbonCollapsedIndexes.has(i)
+        : ribbonActiveIndex === i;
+      ribbonGroupEls[i].classList.toggle('is-ribbon-hidden', !visible);
+      if (i > 0 && ribbonDividerEls[i - 1]) {
+        ribbonDividerEls[i - 1].classList.toggle('is-ribbon-hidden', !(visible && previousVisible));
+      }
+      previousVisible = visible;
+    }
+    const nav = document.getElementById('ribbonOverflowTabs');
+    if (!nav) return;
+    nav.hidden = ribbonCollapsedIndexes.size === 0;
+    for (const tab of nav.querySelectorAll('[data-ribbon-index]')) {
+      const index = Number(tab.getAttribute('data-ribbon-index'));
+      const active = ribbonActiveIndex === index;
+      tab.hidden = !ribbonCollapsedIndexes.has(index);
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-pressed', active ? 'true' : 'false');
+      tab.title = active ? '再次点击返回全部工具' : '点击查看「' + tab.textContent + '」工具';
+    }
+    const back = nav.querySelector('.ribbon-overflow-back');
+    if (back) back.hidden = ribbonActiveIndex === null;
+  }
+
+  function updateRibbonOverflow() {
+    const strip = document.querySelector('.ribbon-strip');
+    if (!strip || !ribbonGroupEls.length) return;
+    ribbonLastWidth = strip.clientWidth;
+    strip.classList.add('is-measuring');
+    for (const group of ribbonGroupEls) group.classList.remove('is-ribbon-hidden');
+    for (const divider of ribbonDividerEls) divider.classList.remove('is-ribbon-hidden');
+    const stripStyle = getComputedStyle(strip);
+    const available = strip.clientWidth
+      - (parseFloat(stripStyle.paddingLeft) || 0)
+      - (parseFloat(stripStyle.paddingRight) || 0);
+    function measure(el) {
+      const style = getComputedStyle(el);
+      return el.getBoundingClientRect().width
+        + (parseFloat(style.marginLeft) || 0)
+        + (parseFloat(style.marginRight) || 0);
+    }
+    const groupWidths = ribbonGroupEls.map(measure);
+    const dividerWidths = ribbonDividerEls.map(measure);
+    let total = groupWidths.reduce(function (sum, width) { return sum + width; }, 0)
+      + dividerWidths.reduce(function (sum, width) { return sum + width; }, 0);
+    const collapsed = new Set();
+    for (let i = ribbonGroupEls.length - 1; i >= 0 && total > available + 0.5; i -= 1) {
+      collapsed.add(i);
+      total -= groupWidths[i];
+      if (i > 0) total -= dividerWidths[i - 1] || 0;
+    }
+    strip.classList.remove('is-measuring');
+    ribbonCollapsedIndexes = collapsed;
+    if (ribbonActiveIndex !== null && !collapsed.has(ribbonActiveIndex)) ribbonActiveIndex = null;
+    applyRibbonVisibility();
+  }
+
+  function scheduleRibbonOverflow() {
+    if (ribbonLayoutFrame) return;
+    ribbonLayoutFrame = requestAnimationFrame(function () {
+      ribbonLayoutFrame = 0;
+      updateRibbonOverflow();
+    });
+  }
+
+  function setupRibbonOverflow() {
+    const strip = document.querySelector('.ribbon-strip');
+    const nav = document.getElementById('ribbonOverflowTabs');
+    if (!strip || !nav) return;
+    ribbonGroupEls = Array.from(strip.children).filter(function (el) {
+      return el.classList.contains('ribbon-group');
+    });
+    ribbonDividerEls = Array.from(strip.children).filter(function (el) {
+      return el.classList.contains('ribbon-divider');
+    });
+    if (!ribbonGroupEls.length) return;
+    const labels = ['编辑', '移动', '工具', '文件'];
+    ribbonGroupEls.forEach(function (group, index) {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'ribbon-overflow-tab';
+      tab.textContent = labels[index] || group.getAttribute('aria-label') || '';
+      tab.setAttribute('data-ribbon-index', String(index));
+      tab.setAttribute('aria-pressed', 'false');
+      tab.addEventListener('click', function () {
+        ribbonActiveIndex = ribbonActiveIndex === index ? null : index;
+        applyRibbonVisibility();
+      });
+      nav.appendChild(tab);
+    });
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'ribbon-overflow-back';
+    back.textContent = '返回全部';
+    back.title = '关闭当前标签，显示剩下的工具';
+    back.hidden = true;
+    back.addEventListener('click', function () {
+      ribbonActiveIndex = null;
+      applyRibbonVisibility();
+    });
+    nav.appendChild(back);
+    if (window.ResizeObserver) {
+      const observer = new ResizeObserver(function () {
+        if (strip.clientWidth === ribbonLastWidth) return;
+        scheduleRibbonOverflow();
+      });
+      observer.observe(strip);
+    }
+    window.addEventListener('resize', scheduleRibbonOverflow);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(scheduleRibbonOverflow);
+    }
+    updateRibbonOverflow();
+  }
+
   function openDocDialog() {
     if (!els.docDialog.hidden) return;
     docDialogShowsDefault = !state.paragraphText;
@@ -2910,6 +3040,7 @@
     els.smoothStrengthInput.addEventListener('input', function () {
       state.smoothStrength = clampSmoothStrength(els.smoothStrengthInput.value);
       els.smoothStrengthValue.textContent = state.smoothStrength + '%';
+      scheduleRibbonOverflow();
       scheduleSave();
     });
     // Disable Safari double-tap zoom and pinch gestures.
@@ -3235,6 +3366,7 @@
     els.smoothStrengthInput.value = String(state.smoothStrength);
     els.smoothStrengthValue.textContent = state.smoothStrength + '%';
     bindEvents();
+    setupRibbonOverflow();
     refreshNormalized();
     updateCanvasSize();
 

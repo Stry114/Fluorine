@@ -10,30 +10,30 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Fluorine">
-  <link rel="manifest" href="manifest.webmanifest?v=44">
+  <link rel="manifest" href="manifest.webmanifest?v=45">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <title>Fluorine Web · 用手写生成字体</title>
-  <link rel="stylesheet" href="styles.css?v=44">
+  <link rel="stylesheet" href="styles.css?v=45">
   <!--
     关键脚本提前用 defer 下载执行：页面可以先画出遮罩和“正在载入”提示，
     不再等全部脚本（含 pdf.js 等大文件）就绪后才显示引导，慢网下也不会露出可操作的后台。
   -->
-  <script defer src="src/models.js?v=44"></script>
-  <script defer src="src/charset.js?v=44"></script>
-  <script defer src="src/presets.js?v=44"></script>
-  <script defer src="src/geometry.js?v=44"></script>
-  <script defer src="src/normalizer.js?v=44"></script>
-  <script defer src="src/font-builder.js?v=44"></script>
-  <script defer src="vendor/pdf.min.js?v=44"></script>
-  <script defer src="vendor/pdf.worker.min.js?v=44"></script>
-  <script defer src="src/docx.js?v=44"></script>
-  <script defer src="vendor/opentype.min.js?v=44"></script>
-  <script defer src="src/imported-font.js?v=44"></script>
-  <script defer src="src/notebook.js?v=44"></script>
-  <script defer src="src/alignment.js?v=44"></script>
-  <script defer src="src/store.js?v=44"></script>
-  <script defer src="src/app.js?v=44"></script>
+  <script defer src="src/models.js?v=45"></script>
+  <script defer src="src/charset.js?v=45"></script>
+  <script defer src="src/presets.js?v=45"></script>
+  <script defer src="src/geometry.js?v=45"></script>
+  <script defer src="src/normalizer.js?v=45"></script>
+  <script defer src="src/font-builder.js?v=45"></script>
+  <script defer src="vendor/pdf.min.js?v=45"></script>
+  <script defer src="vendor/pdf.worker.min.js?v=45"></script>
+  <script defer src="src/docx.js?v=45"></script>
+  <script defer src="vendor/opentype.min.js?v=45"></script>
+  <script defer src="src/imported-font.js?v=45"></script>
+  <script defer src="src/notebook.js?v=45"></script>
+  <script defer src="src/alignment.js?v=45"></script>
+  <script defer src="src/store.js?v=45"></script>
+  <script defer src="src/app.js?v=45"></script>
 </head>
 <body class="onboarding-open">
   <!-- 引导完成前整块后台界面都是 inert：点击、键盘焦点、读屏和快捷键都不能操作它。 -->
@@ -67,6 +67,8 @@
     <symbol id="ic-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
     <symbol id="ic-diag" viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></symbol>
     <symbol id="ic-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="ic-smooth" viewBox="0 0 24 24"><path d="M3 13c2-5 4 5 6 0s4 5 6 0 4 5 6 0"/></symbol>
+    <symbol id="ic-pen" viewBox="0 0 24 24"><path d="M4 20l4.5-1L19 8.5 15.5 5 5 15.5z"/><path d="M13.5 7l3.5 3.5"/></symbol>
   </svg>
   <header class="officebar" id="officebar">
     <div class="titlebar">
@@ -74,6 +76,7 @@
         <span class="brand-mark" aria-hidden="true">F</span>
         <span class="brand-name">Fluorine</span>
       </div>
+      <nav class="ribbon-overflow-tabs" id="ribbonOverflowTabs" aria-label="折叠的工具标签" hidden></nav>
       <div class="titlebar-meta">
         <span class="doc-chip" title="当前文段">
           <svg class="chip-svg" aria-hidden="true"><use href="#ic-doc"></use></svg>
@@ -152,59 +155,62 @@
       </div>
       <span class="ribbon-divider" aria-hidden="true"></span>
       <div class="ribbon-group" role="group" aria-label="工具">
-        <div class="rb-controls rb-tools-row">
-          <button type="button" class="rb-icon-btn" id="fontSizeSmallerButton" title="字号缩小" aria-label="字号缩小"><svg class="rb-svg" aria-hidden="true"><use href="#ic-text-smaller"></use></svg></button>
-          <button type="button" class="rb-icon-btn" id="fontSizeBiggerButton" title="字号放大" aria-label="字号放大"><svg class="rb-svg" aria-hidden="true"><use href="#ic-text-bigger"></use></svg></button>
-          <details class="rb-dropdown" id="fontSizeDropdown">
-            <summary class="rb-dropdown-toggle" title="展开预览字号滑块">
-              <output class="rb-dd-value" id="previewFontSizeValue" for="previewFontSizeInput">60px</output>
-              <svg class="rb-chevron" aria-hidden="true"><use href="#ic-chevron-down"></use></svg>
-            </summary>
-            <div class="rb-popover">
-              <label class="rb-pop-label" for="previewFontSizeInput">预览字号</label>
-              <input type="range" id="previewFontSizeInput" class="rb-range" min="16" max="96" step="2" value="60" aria-label="预览字号">
-            </div>
-          </details>
-          <span class="rb-mini-divider" aria-hidden="true"></span>
-          <button type="button" class="rb-icon-btn" id="strokeThinnerButton" title="笔画变细" aria-label="笔画变细"><svg class="rb-svg" aria-hidden="true"><use href="#ic-stroke-thin"></use></svg></button>
-          <button type="button" class="rb-icon-btn" id="strokeThickerButton" title="笔画变粗" aria-label="笔画变粗"><svg class="rb-svg" aria-hidden="true"><use href="#ic-stroke-thick"></use></svg></button>
-          <details class="rb-dropdown" id="strokeWidthDropdown">
-            <summary class="rb-dropdown-toggle" title="展开笔画粗细滑块">
-              <span class="rb-dd-label">粗细</span>
-              <output class="rb-dd-value" id="strokeWidthValue" for="strokeWidthInput">80</output>
-              <svg class="rb-chevron" aria-hidden="true"><use href="#ic-chevron-down"></use></svg>
-            </summary>
-            <div class="rb-popover">
-              <label class="rb-pop-label" for="strokeWidthInput">笔画粗细</label>
-              <input type="range" id="strokeWidthInput" class="rb-range" min="20" max="100" step="4" value="80" aria-label="笔画粗细">
-            </div>
-          </details>
-          <span class="rb-mini-divider" aria-hidden="true"></span>
-          <label class="ribbon-check" for="smoothInput">
-            <input type="checkbox" id="smoothInput" checked>
-            <span class="switch" aria-hidden="true"></span>
-            <span class="ribbon-check-label">防抖</span>
-          </label>
-          <details class="rb-dropdown" id="smoothStrengthDropdown">
-            <summary class="rb-dropdown-toggle" title="展开防抖幅度滑块">
-              <output class="rb-dd-value" id="smoothStrengthValue" for="smoothStrengthInput">50%</output>
-              <svg class="rb-chevron" aria-hidden="true"><use href="#ic-chevron-down"></use></svg>
-            </summary>
-            <div class="rb-popover">
-              <label class="rb-pop-label" for="smoothStrengthInput">防抖幅度</label>
-              <input type="range" id="smoothStrengthInput" class="rb-range" min="0" max="90" step="5" value="50" aria-label="防抖幅度">
-            </div>
-          </details>
-          <span class="rb-mini-divider" aria-hidden="true"></span>
-          <label class="ribbon-check" for="penOnlyInput" title="仅 Apple Pencil（忽略手指）">
-            <input type="checkbox" id="penOnlyInput" checked>
-            <span class="switch" aria-hidden="true"></span>
-            <span class="ribbon-check-label">仅用笔</span>
-          </label>
-          <button type="button" class="rb-btn rb-compact" id="diagnosticsToggle" aria-expanded="false" aria-controls="diagPanel" title="查看笔的指针类型、压力和采样率">
-            <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-diag"></use></svg></span>
-            <span class="rb-label">诊断</span>
-          </button>
+        <div class="rb-controls rb-tools-stack">
+          <div class="rb-tools-line">
+            <button type="button" class="rb-icon-btn" id="fontSizeSmallerButton" title="字号缩小" aria-label="字号缩小"><svg class="rb-svg" aria-hidden="true"><use href="#ic-text-smaller"></use></svg></button>
+            <button type="button" class="rb-icon-btn" id="fontSizeBiggerButton" title="字号放大" aria-label="字号放大"><svg class="rb-svg" aria-hidden="true"><use href="#ic-text-bigger"></use></svg></button>
+            <details class="rb-dropdown" id="fontSizeDropdown">
+              <summary class="rb-dropdown-toggle" title="展开预览字号滑块">
+                <output class="rb-dd-value" id="previewFontSizeValue" for="previewFontSizeInput">60px</output>
+                <svg class="rb-chevron" aria-hidden="true"><use href="#ic-chevron-down"></use></svg>
+              </summary>
+              <div class="rb-popover">
+                <label class="rb-pop-label" for="previewFontSizeInput">预览字号</label>
+                <input type="range" id="previewFontSizeInput" class="rb-range" min="16" max="96" step="2" value="60" aria-label="预览字号">
+              </div>
+            </details>
+            <span class="rb-mini-divider" aria-hidden="true"></span>
+            <button type="button" class="rb-icon-btn" id="strokeThinnerButton" title="笔画变细" aria-label="笔画变细"><svg class="rb-svg" aria-hidden="true"><use href="#ic-stroke-thin"></use></svg></button>
+            <button type="button" class="rb-icon-btn" id="strokeThickerButton" title="笔画变粗" aria-label="笔画变粗"><svg class="rb-svg" aria-hidden="true"><use href="#ic-stroke-thick"></use></svg></button>
+            <details class="rb-dropdown" id="strokeWidthDropdown">
+              <summary class="rb-dropdown-toggle" title="展开笔画粗细滑块">
+                <span class="rb-dd-label">粗细</span>
+                <output class="rb-dd-value" id="strokeWidthValue" for="strokeWidthInput">80</output>
+                <svg class="rb-chevron" aria-hidden="true"><use href="#ic-chevron-down"></use></svg>
+              </summary>
+              <div class="rb-popover">
+                <label class="rb-pop-label" for="strokeWidthInput">笔画粗细</label>
+                <input type="range" id="strokeWidthInput" class="rb-range" min="20" max="100" step="4" value="80" aria-label="笔画粗细">
+              </div>
+            </details>
+          </div>
+          <div class="rb-tools-line">
+            <label class="rb-toggle" for="smoothInput" title="开启/关闭防抖平滑">
+              <input type="checkbox" id="smoothInput" checked>
+              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-smooth"></use></svg></span>
+              <span class="rb-label">防抖</span>
+            </label>
+            <details class="rb-dropdown" id="smoothStrengthDropdown">
+              <summary class="rb-dropdown-toggle" title="展开防抖幅度滑块">
+                <output class="rb-dd-value" id="smoothStrengthValue" for="smoothStrengthInput">50%</output>
+                <svg class="rb-chevron" aria-hidden="true"><use href="#ic-chevron-down"></use></svg>
+              </summary>
+              <div class="rb-popover">
+                <label class="rb-pop-label" for="smoothStrengthInput">防抖幅度</label>
+                <input type="range" id="smoothStrengthInput" class="rb-range" min="0" max="90" step="5" value="50" aria-label="防抖幅度">
+              </div>
+            </details>
+            <span class="rb-mini-divider" aria-hidden="true"></span>
+            <label class="rb-toggle" for="penOnlyInput" title="仅 Apple Pencil（忽略手指）">
+              <input type="checkbox" id="penOnlyInput" checked>
+              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-pen"></use></svg></span>
+              <span class="rb-label">仅用笔</span>
+            </label>
+            <button type="button" class="rb-btn rb-diag-btn" id="diagnosticsToggle" aria-expanded="false" aria-controls="diagPanel" title="查看笔的指针类型、压力和采样率">
+              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-diag"></use></svg></span>
+              <span class="rb-label">诊断</span>
+            </button>
+          </div>
         </div>
         <div class="ribbon-group-title">工具</div>
       </div>
