@@ -2496,31 +2496,34 @@
 
   let ribbonGroupEls = [];
   let ribbonDividerEls = [];
-  let ribbonTabMode = false;
+  let ribbonCollapsedIndexes = new Set();
   let ribbonActiveIndex = 0;
   let ribbonLayoutFrame = 0;
   let ribbonLastWidth = -1;
 
   function applyRibbonVisibility() {
     if (!ribbonGroupEls.length) return;
+    const hasOverflow = ribbonCollapsedIndexes.size > 0;
+    if (!hasOverflow) ribbonActiveIndex = 0;
+    const editorView = ribbonActiveIndex === 0;
     let previousVisible = false;
     for (let i = 0; i < ribbonGroupEls.length; i += 1) {
-      const visible = !ribbonTabMode || ribbonActiveIndex === i;
+      const visible = !hasOverflow
+        || (editorView ? !ribbonCollapsedIndexes.has(i) : ribbonActiveIndex === i);
       ribbonGroupEls[i].classList.toggle('is-ribbon-hidden', !visible);
       if (i > 0 && ribbonDividerEls[i - 1]) {
-        ribbonDividerEls[i - 1].classList.toggle('is-ribbon-hidden',
-          ribbonTabMode || !visible || !previousVisible);
+        ribbonDividerEls[i - 1].classList.toggle('is-ribbon-hidden', !(visible && previousVisible));
       }
       previousVisible = visible;
     }
     const nav = document.getElementById('ribbonOverflowTabs');
     if (!nav) return;
-    nav.hidden = !ribbonTabMode;
-    if (!ribbonTabMode) return;
+    nav.hidden = !hasOverflow;
     for (const tab of nav.querySelectorAll('[data-ribbon-index]')) {
       const index = Number(tab.getAttribute('data-ribbon-index'));
-      const active = index === ribbonActiveIndex;
-      tab.hidden = false;
+      const visibleTab = hasOverflow && (index === 0 || ribbonCollapsedIndexes.has(index));
+      const active = visibleTab && index === ribbonActiveIndex;
+      tab.hidden = !visibleTab;
       tab.classList.toggle('is-active', active);
       tab.setAttribute('aria-pressed', active ? 'true' : 'false');
       tab.title = active ? '当前标签：' + tab.textContent : '切换到「' + tab.textContent + '」';
@@ -2544,12 +2547,22 @@
         + (parseFloat(style.marginLeft) || 0)
         + (parseFloat(style.marginRight) || 0);
     }
-    const total = ribbonGroupEls.reduce(function (sum, group) { return sum + measure(group); }, 0)
-      + ribbonDividerEls.reduce(function (sum, divider) { return sum + measure(divider); }, 0);
-    const wasTabMode = ribbonTabMode;
-    ribbonTabMode = total > available + 0.5;
-    if (!ribbonTabMode || !wasTabMode) ribbonActiveIndex = 0;
+    const groupWidths = ribbonGroupEls.map(measure);
+    const dividerWidths = ribbonDividerEls.map(measure);
+    let total = groupWidths.reduce(function (sum, width) { return sum + width; }, 0)
+      + dividerWidths.reduce(function (sum, width) { return sum + width; }, 0);
+    const collapsed = new Set();
+    // Only the right-hand groups become tabs. The 编辑 view (index 0) stays
+    // as the default page and always contains any groups that still fit.
+    for (let i = ribbonGroupEls.length - 1; i >= 1 && total > available + 0.5; i -= 1) {
+      collapsed.add(i);
+      total -= groupWidths[i];
+      if (i > 0) total -= dividerWidths[i - 1] || 0;
+    }
     strip.classList.remove('is-measuring');
+    ribbonCollapsedIndexes = collapsed;
+    if (!collapsed.size) ribbonActiveIndex = 0;
+    else if (ribbonActiveIndex !== 0 && !collapsed.has(ribbonActiveIndex)) ribbonActiveIndex = 0;
     applyRibbonVisibility();
   }
 
