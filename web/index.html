@@ -10,30 +10,30 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Fluorine">
-  <link rel="manifest" href="manifest.webmanifest?v=54">
+  <link rel="manifest" href="manifest.webmanifest?v=55">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <title>Fluorine Web · 用手写生成字体</title>
-  <link rel="stylesheet" href="styles.css?v=54">
+  <link rel="stylesheet" href="styles.css?v=55">
   <!--
     关键脚本提前用 defer 下载执行：页面可以先画出遮罩和“正在载入”提示，
     不再等全部脚本（含 pdf.js 等大文件）就绪后才显示引导，慢网下也不会露出可操作的后台。
   -->
-  <script defer src="src/models.js?v=54"></script>
-  <script defer src="src/charset.js?v=54"></script>
-  <script defer src="src/presets.js?v=54"></script>
-  <script defer src="src/geometry.js?v=54"></script>
-  <script defer src="src/normalizer.js?v=54"></script>
-  <script defer src="src/font-builder.js?v=54"></script>
-  <script defer src="vendor/pdf.min.js?v=54"></script>
-  <script defer src="vendor/pdf.worker.min.js?v=54"></script>
-  <script defer src="src/docx.js?v=54"></script>
-  <script defer src="vendor/opentype.min.js?v=54"></script>
-  <script defer src="src/imported-font.js?v=54"></script>
-  <script defer src="src/notebook.js?v=54"></script>
-  <script defer src="src/alignment.js?v=54"></script>
-  <script defer src="src/store.js?v=54"></script>
-  <script defer src="src/app.js?v=54"></script>
+  <script defer src="src/models.js?v=55"></script>
+  <script defer src="src/charset.js?v=55"></script>
+  <script defer src="src/presets.js?v=55"></script>
+  <script defer src="src/geometry.js?v=55"></script>
+  <script defer src="src/normalizer.js?v=55"></script>
+  <script defer src="src/font-builder.js?v=55"></script>
+  <script defer src="vendor/pdf.min.js?v=55"></script>
+  <script defer src="vendor/pdf.worker.min.js?v=55"></script>
+  <script defer src="src/docx.js?v=55"></script>
+  <script defer src="vendor/opentype.min.js?v=55"></script>
+  <script defer src="src/imported-font.js?v=55"></script>
+  <script defer src="src/notebook.js?v=55"></script>
+  <script defer src="src/alignment.js?v=55"></script>
+  <script defer src="src/store.js?v=55"></script>
+  <script defer src="src/app.js?v=55"></script>
 </head>
 <body class="onboarding-open">
   <!-- 引导完成前整块后台界面都是 inert：点击、键盘焦点、读屏和快捷键都不能操作它。 -->
@@ -60,6 +60,7 @@
     <symbol id="ic-doc" viewBox="0 0 24 24"><path d="M6.5 3.5h7L17 7v13.5H6.5z"/><path d="M13.5 3.5V7H17"/><path d="M9.5 11h5M9.5 14.5h5M9.5 18h3"/></symbol>
     <symbol id="ic-font" viewBox="0 0 24 24"><path d="M7 3.5h6.5L18 8v12.5H7z"/><path d="M13.5 3.5V8H18"/><path d="M9.7 18.2l2.3-6.2 2.3 6.2M10.5 16.2h3"/></symbol>
     <symbol id="ic-export" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 11L12 15.5 16.5 11"/><path d="M5 19.5h14"/></symbol>
+    <symbol id="ic-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 4.1 1.9c-.9.6-1.7 1-1.7 2.2"/><path d="M12 16.8h.01"/></symbol>
     <symbol id="ic-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" style="fill:currentColor;stroke:none"/><circle cx="12" cy="12" r="1.4" style="fill:currentColor;stroke:none"/><circle cx="19" cy="12" r="1.4" style="fill:currentColor;stroke:none"/></symbol>
     <symbol id="ic-backup" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 11L12 15.5 16.5 11"/><path d="M5 19.5h14"/></symbol>
     <symbol id="ic-restore" viewBox="0 0 24 24"><path d="M12 15V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M5 19.5h14"/></symbol>
@@ -76,7 +77,15 @@
         <span class="brand-mark" aria-hidden="true">F</span>
         <span class="brand-name">Fluorine</span>
       </div>
-      <nav class="ribbon-overflow-tabs" id="ribbonOverflowTabs" aria-label="折叠的工具标签" hidden></nav>
+      <div class="titlebar-actions" role="group" aria-label="字体操作">
+        <button type="button" class="titlebar-icon-button" id="saveButtonTop" title="保存字体" aria-label="保存字体">
+          <svg aria-hidden="true"><use href="#ic-export"></use></svg>
+        </button>
+        <button type="button" class="titlebar-icon-button" id="helpButtonTop" title="字体安装教程" aria-label="字体安装教程">
+          <svg aria-hidden="true"><use href="#ic-help"></use></svg>
+        </button>
+      </div>
+      <nav class="ribbon-overflow-tabs" id="ribbonOverflowTabs" aria-label="工具标签" hidden></nav>
       <div class="titlebar-meta">
         <span class="doc-chip" title="当前文段">
           <svg class="chip-svg" aria-hidden="true"><use href="#ic-doc"></use></svg>
@@ -234,9 +243,13 @@
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-font"></use></svg></span>
             <span class="rb-label">打开 TTF</span>
           </button>
-          <button type="button" class="rb-btn rb-primary" id="exportButton" title="导出 TTF 字体">
+          <button type="button" class="rb-btn rb-primary" id="exportButton" title="保存字体（导出 TTF）">
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-export"></use></svg></span>
-            <span class="rb-label">导出 TTF</span>
+            <span class="rb-label">保存</span>
+          </button>
+          <button type="button" class="rb-btn" id="helpButtonFile" title="查看 Windows 与 macOS 字体安装教程">
+            <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-help"></use></svg></span>
+            <span class="rb-label">安装教程</span>
           </button>
         </div>
         <div class="ribbon-group-title">文件</div>
@@ -422,6 +435,36 @@
       </div>
       <div class="doc-actions">
         <button type="button" class="doc-done" id="docDoneButton">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="doc-dialog help-dialog" id="helpDialog" hidden>
+    <div class="doc-card help-card" id="helpDialogCard" role="dialog" aria-modal="true" aria-labelledby="helpDialogTitle" tabindex="-1">
+      <div class="doc-head">
+        <div>
+          <p class="eyebrow">帮助</p>
+          <h2 id="helpDialogTitle">字体安装</h2>
+        </div>
+        <button type="button" class="dialog-close" id="helpCloseButton" aria-label="关闭">✕</button>
+      </div>
+      <section class="doc-section">
+        <h3>Windows</h3>
+        <ol class="help-steps">
+          <li>双击下载的 .ttf 字体文件。</li>
+          <li>在字体预览窗口中选择「安装」。</li>
+        </ol>
+      </section>
+      <section class="doc-section">
+        <h3>macOS</h3>
+        <ol class="help-steps">
+          <li>双击下载的 .ttf 字体文件。</li>
+          <li>在「字体册」中选择「安装字体」。</li>
+        </ol>
+      </section>
+      <p class="help-note">安装完成后，如字体未出现，请刷新本页或重新打开应用。</p>
+      <div class="doc-actions">
+        <button type="button" class="doc-done" id="helpDoneButton">完成</button>
       </div>
     </div>
   </div>

@@ -320,7 +320,8 @@ for (const text of ['选择开始方式', '选择录入顺序', '新建字体并
 for (const id of ['confirmButton', 'alignCurrentButton', 'alignAllButton',
   'fontSizeDropdown', 'strokeWidthDropdown', 'smoothStrengthDropdown',
   'docDialog', 'docChooseFileButton', 'rerecordSelectionButton', 'floatToolbar',
-  'correctionCanvas', 'queueChips']) {
+  'correctionCanvas', 'queueChips', 'helpDialog', 'helpButtonTop', 'helpButtonFile',
+  'saveButtonTop']) {
   require(indexHtml.includes(`id="${id}"`), `UI control is present: #${id}`);
 }
 require(!indexHtml.includes('id="presetSelect"'), 'old right-side preset select was removed');

@@ -30,6 +30,13 @@
     restoreInput: document.getElementById('restoreInput'),
     diagnosticsToggle: document.getElementById('diagnosticsToggle'),
     exportButton: document.getElementById('exportButton'),
+    saveButtonTop: document.getElementById('saveButtonTop'),
+    helpButtonTop: document.getElementById('helpButtonTop'),
+    helpButtonFile: document.getElementById('helpButtonFile'),
+    helpDialog: document.getElementById('helpDialog'),
+    helpDialogCard: document.getElementById('helpDialogCard'),
+    helpCloseButton: document.getElementById('helpCloseButton'),
+    helpDoneButton: document.getElementById('helpDoneButton'),
     exportPage: document.getElementById('exportPage'),
     exportClose: document.getElementById('exportClose'),
     exportConfirmButton: document.getElementById('exportConfirmButton'),
@@ -328,6 +335,7 @@
   let previewSelectionDrag = null;
   let suppressNextPreviewClick = false;
   let docDialogShowsDefault = false;
+  let helpDialogReturnFocus = null;
 
   let normalizeTimer = null;
   let previewTimer = null;
@@ -2488,8 +2496,8 @@
 
   let ribbonGroupEls = [];
   let ribbonDividerEls = [];
-  let ribbonCollapsedIndexes = new Set();
-  let ribbonActiveIndex = null;
+  let ribbonTabMode = false;
+  let ribbonActiveIndex = 0;
   let ribbonLayoutFrame = 0;
   let ribbonLastWidth = -1;
 
@@ -2497,28 +2505,26 @@
     if (!ribbonGroupEls.length) return;
     let previousVisible = false;
     for (let i = 0; i < ribbonGroupEls.length; i += 1) {
-      const visible = ribbonActiveIndex === null
-        ? !ribbonCollapsedIndexes.has(i)
-        : ribbonActiveIndex === i;
+      const visible = !ribbonTabMode || ribbonActiveIndex === i;
       ribbonGroupEls[i].classList.toggle('is-ribbon-hidden', !visible);
       if (i > 0 && ribbonDividerEls[i - 1]) {
-        ribbonDividerEls[i - 1].classList.toggle('is-ribbon-hidden', !(visible && previousVisible));
+        ribbonDividerEls[i - 1].classList.toggle('is-ribbon-hidden',
+          ribbonTabMode || !visible || !previousVisible);
       }
       previousVisible = visible;
     }
     const nav = document.getElementById('ribbonOverflowTabs');
     if (!nav) return;
-    nav.hidden = ribbonCollapsedIndexes.size === 0;
+    nav.hidden = !ribbonTabMode;
+    if (!ribbonTabMode) return;
     for (const tab of nav.querySelectorAll('[data-ribbon-index]')) {
       const index = Number(tab.getAttribute('data-ribbon-index'));
-      const active = ribbonActiveIndex === index;
-      tab.hidden = !ribbonCollapsedIndexes.has(index);
+      const active = index === ribbonActiveIndex;
+      tab.hidden = false;
       tab.classList.toggle('is-active', active);
       tab.setAttribute('aria-pressed', active ? 'true' : 'false');
-      tab.title = active ? '再次点击返回全部工具' : '点击查看「' + tab.textContent + '」工具';
+      tab.title = active ? '当前标签：' + tab.textContent : '切换到「' + tab.textContent + '」';
     }
-    const back = nav.querySelector('.ribbon-overflow-back');
-    if (back) back.hidden = ribbonActiveIndex === null;
   }
 
   function updateRibbonOverflow() {
@@ -2538,19 +2544,12 @@
         + (parseFloat(style.marginLeft) || 0)
         + (parseFloat(style.marginRight) || 0);
     }
-    const groupWidths = ribbonGroupEls.map(measure);
-    const dividerWidths = ribbonDividerEls.map(measure);
-    let total = groupWidths.reduce(function (sum, width) { return sum + width; }, 0)
-      + dividerWidths.reduce(function (sum, width) { return sum + width; }, 0);
-    const collapsed = new Set();
-    for (let i = ribbonGroupEls.length - 1; i >= 0 && total > available + 0.5; i -= 1) {
-      collapsed.add(i);
-      total -= groupWidths[i];
-      if (i > 0) total -= dividerWidths[i - 1] || 0;
-    }
+    const total = ribbonGroupEls.reduce(function (sum, group) { return sum + measure(group); }, 0)
+      + ribbonDividerEls.reduce(function (sum, divider) { return sum + measure(divider); }, 0);
+    const wasTabMode = ribbonTabMode;
+    ribbonTabMode = total > available + 0.5;
+    if (!ribbonTabMode || !wasTabMode) ribbonActiveIndex = 0;
     strip.classList.remove('is-measuring');
-    ribbonCollapsedIndexes = collapsed;
-    if (ribbonActiveIndex !== null && !collapsed.has(ribbonActiveIndex)) ribbonActiveIndex = null;
     applyRibbonVisibility();
   }
 
@@ -2582,22 +2581,11 @@
       tab.setAttribute('data-ribbon-index', String(index));
       tab.setAttribute('aria-pressed', 'false');
       tab.addEventListener('click', function () {
-        ribbonActiveIndex = ribbonActiveIndex === index ? null : index;
+        ribbonActiveIndex = index;
         applyRibbonVisibility();
       });
       nav.appendChild(tab);
     });
-    const back = document.createElement('button');
-    back.type = 'button';
-    back.className = 'ribbon-overflow-back';
-    back.textContent = '返回全部';
-    back.title = '关闭当前标签，显示剩下的工具';
-    back.hidden = true;
-    back.addEventListener('click', function () {
-      ribbonActiveIndex = null;
-      applyRibbonVisibility();
-    });
-    nav.appendChild(back);
     if (window.ResizeObserver) {
       const observer = new ResizeObserver(function () {
         if (strip.clientWidth === ribbonLastWidth) return;
@@ -2637,6 +2625,34 @@
         els.openTextButton.focus({ preventScroll: true });
       } catch (error) {
         // Focus is a nicety, not a prerequisite for closing the dialog.
+      }
+    }
+  }
+
+  function openHelpDialog(returnFocus) {
+    if (!els.helpDialog.hidden) return;
+    helpDialogReturnFocus = returnFocus || null;
+    els.helpDialog.hidden = false;
+    setAppLocked(true);
+    els.helpDialog.scrollTop = 0;
+    try {
+      els.helpDialogCard.focus({ preventScroll: true });
+    } catch (error) {
+      els.helpDialogCard.focus();
+    }
+  }
+
+  function closeHelpDialog() {
+    if (els.helpDialog.hidden) return;
+    els.helpDialog.hidden = true;
+    if (els.onboarding.hidden) setAppLocked(false);
+    const target = helpDialogReturnFocus;
+    helpDialogReturnFocus = null;
+    if (target && target.getClientRects().length > 0) {
+      try {
+        target.focus({ preventScroll: true });
+      } catch (error) {
+        // Focus restoration is optional.
       }
     }
   }
@@ -2687,6 +2703,26 @@
       }
       if (event.key === 'Tab') trapFocusIn(els.docDialogCard, event);
     });
+    els.helpButtonTop.addEventListener('click', function () {
+      openHelpDialog(els.helpButtonTop);
+    });
+    els.helpButtonFile.addEventListener('click', function () {
+      openHelpDialog(els.helpButtonFile);
+    });
+    els.helpCloseButton.addEventListener('click', closeHelpDialog);
+    els.helpDoneButton.addEventListener('click', closeHelpDialog);
+    els.helpDialog.addEventListener('click', function (event) {
+      if (event.target === els.helpDialog) closeHelpDialog();
+    });
+    els.helpDialog.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeHelpDialog();
+        return;
+      }
+      if (event.key === 'Tab') trapFocusIn(els.helpDialogCard, event);
+    });
+    els.saveButtonTop.addEventListener('click', openExportPage);
     for (const item of document.querySelectorAll('.more-panel .menu-item')) {
       item.addEventListener('click', function () {
         const details = item.closest('details');
@@ -3123,7 +3159,7 @@
     window.addEventListener('keydown', function (event) {
       // The onboarding gate owns the screen until the user picks a way to
       // start: typing shortcuts must not edit or clear background strokes.
-      if (!els.onboarding.hidden || !els.docDialog.hidden || !els.exportPage.hidden) return;
+      if (!els.onboarding.hidden || !els.docDialog.hidden || !els.exportPage.hidden || !els.helpDialog.hidden) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === 'TEXTAREA' || tag === 'INPUT') return;
