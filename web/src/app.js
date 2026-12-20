@@ -16,6 +16,7 @@
   const EXPORT_SAMPLE_EN = 'The quick brown fox jumps over the lazy dog.';
   const EXPORT_SAMPLE_ZH = '生活就像海洋，只有意志坚定的人才能到达彼岸。';
   const TRACKPAD_SIZE = { width: 1, height: 1 };
+  const PREVIEW_SELECTION_DRAG_THRESHOLD = 12;
 
   function defaultFontMetadata() {
     return Object.assign({}, DEFAULT_FONT_METADATA);
@@ -109,7 +110,6 @@
     paragraphName: document.getElementById('paragraphName'),
     paragraphInput: document.getElementById('paragraphInput'),
     startNextButton: document.getElementById('startNextButton'),
-    rerecordSelectionButton: document.getElementById('rerecordSelectionButton'),
     recordedStat: document.getElementById('recordedStat'),
     selectionHint: document.getElementById('selectionHint'),
     selectionCount: document.getElementById('selectionCount'),
@@ -1188,7 +1188,7 @@
     const hasStrokes = draftStrokes.length > 0;
     els.confirmButton.disabled = !target || !hasStrokes;
     els.undoStrokeButton.disabled = !hasStrokes;
-    els.clearStrokesButton.disabled = !hasStrokes;
+    els.clearStrokesButton.disabled = !canRewriteCurrentOrSelection();
     els.ftConfirm.disabled = els.confirmButton.disabled;
     els.ftUndo.disabled = els.undoStrokeButton.disabled;
     els.ftRewrite.disabled = els.clearStrokesButton.disabled;
@@ -1199,7 +1199,6 @@
     }
     els.alignAllButton.disabled = !hasAlignableGlyph();
     els.startNextButton.disabled = missingCharacters().length === 0;
-    els.rerecordSelectionButton.disabled = !sourceText().trim();
     els.exportButton.disabled = !hasAnyGlyph();
     els.resetAllButton.disabled = characterCount() === 0 && draftStrokes.length === 0;
     els.shareButton.hidden = !lastExportFile;
@@ -1255,6 +1254,7 @@
       return false;
     }
     clearPreviewSelection();
+    lastTextareaSelection = '';
     editIndex = index;
     sessionPositions = (options && options.positions) || null;
     sessionCursor = 0;
@@ -1304,7 +1304,8 @@
       els.selectionCount.hidden = true;
       els.selectionCount.textContent = '';
     }
-    if (els.rerecordSelectionButton) els.rerecordSelectionButton.classList.remove('has-selection');
+    if (els.clearStrokesButton) els.clearStrokesButton.classList.remove('has-selection');
+    updateButtons();
   }
 
   function applyPreviewSelectionClasses() {
@@ -1340,7 +1341,8 @@
       els.selectionCount.hidden = false;
       els.selectionCount.textContent = String(count);
     }
-    els.rerecordSelectionButton.classList.add('has-selection');
+    els.clearStrokesButton.classList.add('has-selection');
+    updateButtons();
   }
 
   function previewIndexAtPoint(clientX, clientY) {
@@ -1366,20 +1368,6 @@
       }
     }
     return best;
-  }
-
-  // Exact hit (no nearest fallback): true only when the point is inside one of
-  // the visible character boxes. Useful where the writing canvas overlaps a
-  // neighbouring character and a click should mean "select that character".
-  function previewCharIndexAtPointStrict(clientX, clientY) {
-    for (const span of els.paragraphPreviewText.querySelectorAll('.preview-char')) {
-      const rect = span.getBoundingClientRect();
-      if (clientX >= rect.left && clientX <= rect.right &&
-          clientY >= rect.top && clientY <= rect.bottom) {
-        return Number(span.dataset.index);
-      }
-    }
-    return -1;
   }
 
   function selectCharacter(character) {
@@ -1484,6 +1472,109 @@
     resetDraft();
     redrawCanvas();
     updateButtons();
+  }
+
+  function previewSelectionRange() {
+    if (previewSelectionStart < 0 || previewSelectionEnd < 0) return null;
+    const start = Math.min(previewSelectionStart, previewSelectionEnd);
+    const end = Math.max(previewSelectionStart, previewSelectionEnd);
+    return end >= start ? { start: start, end: end } : null;
+  }
+
+  function canRewriteCurrentOrSelection() {
+    if (draftStrokes.length || currentStroke) return true;
+    if (previewSelectionRange()) return true;
+    const target = targetCharacter();
+    if (target && state.glyphs[target]) return true;
+    if (lastPreviewSelection || lastTextareaSelection) return true;
+    if (els.paragraphInput && els.paragraphInput.selectionEnd > els.paragraphInput.selectionStart) return true;
+    return Boolean(window.getSelection && window.getSelection().toString().trim());
+  }
+
+  function removeStoredGlyphRecords(characters) {
+    let changed = false;
+    let cleared = 0;
+    for (const ch of characters) {
+      if (state.glyphs[ch]) {
+        delete state.glyphs[ch];
+        cleared += 1;
+        changed = true;
+      }
+      if (state.importedAdjust && state.importedAdjust[ch]) {
+        delete state.importedAdjust[ch];
+        changed = true;
+      }
+    }
+    if (changed) {
+      lastAdjustTarget = null;
+      lastExportFile = null;
+      refreshNormalized();
+      schedulePreviewFontRebuild();
+      saveStateNow();
+    }
+    return cleared;
+  }
+
+  function rewriteSelectionCharacters(queue) {
+    if (!queue.length) return false;
+    const positions = queue
+      .map(function (ch) { return firstOccurrence(ch, 0); })
+      .filter(function (i) { return i >= 0; });
+    if (!positions.length) return false;
+    const cleared = removeStoredGlyphRecords(queue);
+    if (!setEditPosition(positions[0], { positions: positions, rerecord: true })) return true;
+    if (cleared) {
+      renderAll();
+      scrollTargetIntoView();
+    }
+    setStatus((cleared
+      ? '已清除选区中 ' + cleared + ' 个已录字形，'
+      : '') + '将重写选中的 ' + queue.length + ' 个字符。');
+    return true;
+  }
+
+  function rewriteCurrentOrSelection() {
+    // A preview text selection is always the primary target. Selection is not
+    // allowed while a draft exists, so do not fall back to it during editing.
+    if (!draftStrokes.length) {
+      const range = previewSelectionRange();
+      let selection = '';
+      if (range) {
+        selection = sourceChars().slice(range.start, range.end + 1).join('');
+      } else {
+        const input = els.paragraphInput;
+        const textareaSelection = input && input.selectionEnd > input.selectionStart
+          ? input.value.slice(input.selectionStart, input.selectionEnd)
+          : '';
+        if (document.activeElement === input && textareaSelection) selection = textareaSelection;
+        if (!selection && window.getSelection) selection = window.getSelection().toString();
+        if (!selection) selection = textareaSelection;
+        if (!selection) selection = lastTextareaSelection || lastPreviewSelection;
+      }
+      lastTextareaSelection = '';
+      lastPreviewSelection = '';
+      if (rewriteSelectionCharacters(uniqueVisibleCharacters(selection))) return;
+    }
+
+    // No range: the character currently being edited can have its saved record
+    // removed in place. Keep its edit index so the next stroke rewrites it.
+    const target = targetCharacter();
+    if (target && state.glyphs[target]) {
+      removeStoredGlyphRecords([target]);
+      resetDraft();
+      sessionIsRerecord = true;
+      renderAll();
+      rebuildPreviewFont();
+      setStatus('已删除“' + target + '”的字形记录，可重新书写。');
+      return;
+    }
+
+    // Keep the old 重写 behavior for an unconfirmed draft on a missing glyph.
+    if (draftStrokes.length) {
+      clearStrokes();
+      return;
+    }
+    toast('请先选择要重写的字形，或先写一个字符。', true);
   }
 
   function resetAllProgress() {
@@ -2436,13 +2527,6 @@
       return;
     }
 
-    // The overlay canvas is larger than the glyph and can cover part of the
-    // next character. A press that actually lands on another character is a
-    // selection gesture (handled by the preview's pointerdown listener), not
-    // the start of a stroke.
-    const overCharacter = previewCharIndexAtPointStrict(event.clientX, event.clientY);
-    if (overCharacter >= 0 && overCharacter !== editIndex) return;
-
     if (activePointerId !== null) {
       // A second finger cancels an in-progress finger stroke; pen strokes are
       // never interrupted by a palm or another finger.
@@ -2468,6 +2552,11 @@
         return;
       }
     }
+
+    // Writing takes over from any pending text selection.
+    if (previewSelectionStart >= 0 || previewSelectionEnd >= 0) clearPreviewSelection();
+    lastTextareaSelection = '';
+    lastPreviewSelection = '';
 
     // Starting a new draft (first stroke): write at the natural position, not
     // offset by any adjust adopted from the previously saved glyph. The old
@@ -3118,10 +3207,9 @@
       }
     });
 
-    // Remember the last text selection made inside the paragraph textarea, so
-    // "重录选区" works whether the user selected text in the textarea (right
-    // panel) or in the preview (left panel). Tapping the button blurs the
-    // textarea and clears the DOM selection, hence these snapshots.
+    // Remember the last text selection made inside the paragraph textarea as a
+    // fallback for 重写; tapping the button blurs the textarea and clears the DOM
+    // selection, hence these snapshots.
     function captureTextareaSelection() {
       const input = els.paragraphInput;
       if (!input || input.selectionStart == null) return;
@@ -3132,64 +3220,10 @@
           lastPreviewSelection = '';
         }
       }
+      updateButtons();
     }
     ['select', 'keyup', 'pointerup', 'touchend', 'click', 'blur'].forEach(function (name) {
       els.paragraphInput.addEventListener(name, captureTextareaSelection);
-    });
-
-    els.rerecordSelectionButton.addEventListener('click', function () {
-      const input = els.paragraphInput;
-      // The primary path: a range slid out in the handwriting preview.
-      let selection = '';
-      if (previewSelectionStart >= 0 && previewSelectionEnd >= previewSelectionStart) {
-        selection = sourceChars().slice(previewSelectionStart, previewSelectionEnd + 1).join('');
-      }
-      const textareaSelection = input && input.selectionEnd > input.selectionStart
-        ? input.value.slice(input.selectionStart, input.selectionEnd)
-        : '';
-      if (!selection && document.activeElement === input && textareaSelection) {
-        selection = textareaSelection;
-      }
-      if (!selection && window.getSelection) selection = window.getSelection().toString();
-      if (!selection) selection = textareaSelection;
-      if (!selection) selection = lastTextareaSelection || lastPreviewSelection;
-      lastTextareaSelection = '';
-      lastPreviewSelection = '';
-      const queue = uniqueVisibleCharacters(selection);
-      if (!queue.length) {
-        toast('请先在录入区的文字上滑动选择选区，再点“重录选区”。', true);
-        return;
-      }
-      const positions = queue
-        .map(function (ch) { return firstOccurrence(ch, 0); })
-        .filter(function (i) { return i >= 0; });
-      // Re-recording a selection starts from a clean slate: drop the saved
-      // handwritten glyphs for the selected characters so they show as missing
-      // again until the user writes and confirms the new ones.
-      let clearedGlyphs = 0;
-      for (const ch of queue) {
-        if (state.glyphs[ch]) {
-          delete state.glyphs[ch];
-          clearedGlyphs += 1;
-        }
-        if (state.importedAdjust && state.importedAdjust[ch]) delete state.importedAdjust[ch];
-      }
-      if (clearedGlyphs) {
-        lastAdjustTarget = null;
-        lastExportFile = null;
-        refreshNormalized();
-        schedulePreviewFontRebuild();
-        saveStateNow();
-      }
-      if (positions.length && setEditPosition(positions[0], { positions: positions, rerecord: true })) {
-        if (clearedGlyphs) {
-          renderAll();
-          scrollTargetIntoView();
-        }
-        setStatus((clearedGlyphs
-          ? '已清除选区中 ' + clearedGlyphs + ' 个已录字形，'
-          : '') + '将重新录入选中的 ' + queue.length + ' 个字符。');
-      }
     });
 
     // Drag across the preview to select a contiguous character range. A tap
@@ -3199,28 +3233,14 @@
     els.paragraphPreview.addEventListener('pointerdown', function (event) {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       if (event.button !== undefined && event.button !== 0) return;
-      let index = -1;
+      // Never start a selection inside the highlighted writing box, or while
+      // the current character has an unconfirmed draft (at least one stroke).
+      if (draftStrokes.length || currentStroke) return;
+      if (event.target.closest && event.target.closest('#writingCanvas')) return;
       const charSpan = event.target.closest ? event.target.closest('.preview-char') : null;
-      if (charSpan && els.paragraphPreviewText.contains(charSpan)) {
-        index = Number(charSpan.dataset.index);
-      } else if (event.target.closest && event.target.closest('#writingCanvas')) {
-        // With pen-only mode a finger/touch on the overlay canvas is not used
-        // for writing, so let it start a selection there as well.
-        if (shouldAcceptPointerType(event.pointerType)) {
-          // Pen/mouse on the canvas writes only when the point belongs to the
-          // target character; the canvas's own handler already returned for a
-          // press that actually lands on another character.
-          const hit = previewCharIndexAtPointStrict(event.clientX, event.clientY);
-          if (hit < 0 || hit === editIndex) return;
-          index = hit;
-        } else {
-          index = previewIndexAtPoint(event.clientX, event.clientY);
-        }
-      } else {
-        return;
-      }
-      if (!Number.isFinite(index)) return;
-      if (index < 0) return;
+      if (!charSpan || !els.paragraphPreviewText.contains(charSpan)) return;
+      const index = Number(charSpan.dataset.index);
+      if (!Number.isFinite(index) || index < 0) return;
       clearPreviewSelection();
       previewDrag = {
         pointerId: event.pointerId,
@@ -3242,12 +3262,16 @@
       if (!previewDrag.moved) {
         const dx = event.clientX - previewDrag.startX;
         const dy = event.clientY - previewDrag.startY;
-        if (Math.hypot(dx, dy) < 5) return;
+        if (Math.hypot(dx, dy) < PREVIEW_SELECTION_DRAG_THRESHOLD) return;
         previewDrag.moved = true;
       }
       const index = previewIndexAtPoint(event.clientX, event.clientY);
       if (index < 0) return;
       previewDrag.focusIndex = index;
+      // A drag is only a range selection once it reaches another character.
+      // This keeps a slightly wobbly tap from becoming a one-character range.
+      if (index === previewDrag.anchorIndex &&
+          previewSelectionStart < 0 && previewSelectionEnd < 0) return;
       setPreviewSelection(previewDrag.anchorIndex, index);
       if (event.pointerType !== 'touch') event.preventDefault();
     });
@@ -3271,7 +3295,7 @@
       if (drag.moved) {
         if (previewSelectionStart >= 0 && previewSelectionEnd >= previewSelectionStart) {
           const count = els.paragraphPreviewText.querySelectorAll('.preview-char.is-selected').length;
-          setStatus('已选择 ' + count + ' 个字符，可点顶部「重录选区」重新录入。');
+          setStatus('已选择 ' + count + ' 个字符，可点「重写」清除所选字形记录。');
         }
       } else {
         selectPosition(drag.anchorIndex);
@@ -3304,10 +3328,10 @@
 
     els.confirmButton.addEventListener('click', confirmCurrentGlyph);
     els.undoStrokeButton.addEventListener('click', undoStroke);
-    els.clearStrokesButton.addEventListener('click', clearStrokes);
+    els.clearStrokesButton.addEventListener('click', rewriteCurrentOrSelection);
     els.ftConfirm.addEventListener('click', confirmCurrentGlyph);
     els.ftUndo.addEventListener('click', undoStroke);
-    els.ftRewrite.addEventListener('click', clearStrokes);
+    els.ftRewrite.addEventListener('click', rewriteCurrentOrSelection);
     els.ftUp.addEventListener('click', function () { nudgeAdjust('up'); });
     els.ftDown.addEventListener('click', function () { nudgeAdjust('down'); });
     els.ftLeft.addEventListener('click', function () { nudgeAdjust('left'); });
@@ -3416,6 +3440,7 @@
       if (anchor && (anchor === els.paragraphPreview || els.paragraphPreview.contains(anchor))) {
         lastPreviewSelection = selectedText;
         lastTextareaSelection = '';
+        updateButtons();
       }
     });
 

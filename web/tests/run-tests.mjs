@@ -343,13 +343,14 @@ for (const text of ['选择开始方式', '选择录入顺序', '新建字体并
 }
 for (const id of ['confirmButton', 'alignCurrentButton', 'alignAllButton',
   'fontSizeDropdown', 'strokeWidthDropdown', 'smoothStrengthDropdown',
-  'docDialog', 'docChooseFileButton', 'rerecordSelectionButton', 'floatToolbar',
+  'docDialog', 'docChooseFileButton', 'clearStrokesButton', 'selectionCount', 'floatToolbar',
   'correctionCanvas', 'queueChips', 'helpDialog', 'helpButtonTop', 'helpButtonFile',
   'saveButtonTop', 'openMetadataButton', 'metadataDialog', 'metadataFamilyInput',
   'fontInfoFamily', 'fontInfoCharacterCount', 'writingCoach', 'writingCoachText']) {
   require(indexHtml.includes(`id="${id}"`), `UI control is present: #${id}`);
 }
 require(!indexHtml.includes('id="presetSelect"'), 'old right-side preset select was removed');
+require(!indexHtml.includes('id="rerecordSelectionButton"'), 'rerecord selection control was merged into rewrite');
 require(!indexHtml.includes('class="panel paragraph-panel'), 'old paragraph panel was removed');
 
 if (failures) {
