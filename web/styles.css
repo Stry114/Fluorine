@@ -2633,3 +2633,248 @@ body.onboarding-open {
     padding: 0 5px;
   }
 }
+
+/* Single compact toolbar: all four groups visible at once; sliders live in
+   small dropdown popovers so the strip stays shallow. */
+.ribbon-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0;
+  min-height: 78px;
+  padding: 6px 14px 4px;
+  background: var(--paper);
+}
+
+.ribbon-strip .ribbon-divider {
+  margin: 4px 5px;
+}
+
+.ribbon-strip .ribbon-group {
+  padding: 0 4px;
+}
+
+.ribbon-strip .ribbon-group-title {
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+}
+
+.ribbon-strip .rb-controls {
+  gap: 2px;
+  min-height: 52px;
+}
+
+.ribbon-strip .rb-btn {
+  min-width: 42px;
+  min-height: 52px;
+  gap: 2px;
+  padding: 4px 6px 3px;
+  border-radius: 9px;
+  font-size: 11px;
+}
+
+.ribbon-strip .rb-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.ribbon-strip .rb-svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ribbon-strip .rb-primary .rb-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.ribbon-strip .rb-primary .rb-svg {
+  width: 19px;
+  height: 19px;
+}
+
+.ribbon-strip .rb-align-btn {
+  min-width: 70px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.ribbon-strip .rb-compact {
+  min-height: 30px;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+
+.ribbon-strip .rb-compact .rb-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.ribbon-strip .rb-compact .rb-svg {
+  width: 17px;
+  height: 17px;
+}
+
+.ribbon-strip .rb-mini-divider {
+  height: 20px;
+  margin: 0 4px;
+}
+
+.ribbon-strip .ribbon-check {
+  gap: 5px;
+  padding: 0 2px;
+  font-size: 11.5px;
+}
+
+.ribbon-strip .ribbon-check .switch {
+  width: 27px;
+  height: 16px;
+}
+
+.ribbon-strip .ribbon-check .switch::after {
+  width: 12px;
+  height: 12px;
+}
+
+.ribbon-strip .ribbon-check input:checked + .switch::after {
+  transform: translateX(11px);
+}
+
+.rb-icon-grid {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(4, 30px);
+  grid-auto-rows: 27px;
+  gap: 2px;
+  margin-right: 3px;
+}
+
+.rb-icon-grid .rb-icon-btn {
+  width: 30px;
+  height: 27px;
+  border-radius: 7px;
+}
+
+.rb-icon-grid .rb-svg {
+  width: 19px;
+  height: 19px;
+}
+
+.rb-tools-row {
+  flex-wrap: nowrap;
+}
+
+.rb-dropdown {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.rb-dropdown-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+  touch-action: manipulation;
+}
+
+.rb-dropdown-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.rb-dropdown-toggle:hover {
+  border-color: rgba(91, 91, 214, 0.38);
+  background: var(--accent-soft);
+}
+
+.rb-dropdown[open] .rb-dropdown-toggle {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.rb-dropdown-toggle:focus-visible,
+.rb-icon-grid .rb-icon-btn:focus-visible {
+  outline: 3px solid rgba(91, 91, 214, 0.32);
+  outline-offset: 2px;
+}
+
+.rb-dd-label {
+  color: var(--ink-soft);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.rb-dd-value {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rb-chevron {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.55;
+}
+
+.rb-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 48;
+  width: 196px;
+  padding: 12px 12px 9px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 22px 48px -24px rgba(23, 21, 31, 0.55);
+}
+
+.rb-pop-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.rb-popover .rb-range {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-dropdown-toggle,
+  .ribbon-check .switch,
+  .ribbon-check .switch::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .ribbon-strip {
+    overflow: hidden;
+  }
+
+  .ribbon-strip .ribbon-group {
+    max-width: 100%;
+  }
+
+  .ribbon-strip .rb-tools-row {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+}

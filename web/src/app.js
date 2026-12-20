@@ -2447,24 +2447,6 @@
 
   /* ---------------- Ribbon / document dialog ---------------- */
 
-  function setRibbonTab(name, focusTab) {
-    const tabs = Array.from(document.querySelectorAll('[data-ribbon-tab]'));
-    const selected = tabs.find(function (tab) {
-      return tab.getAttribute('data-ribbon-tab') === name;
-    });
-    if (!selected) return;
-    for (const tab of tabs) {
-      const active = tab === selected;
-      tab.classList.toggle('is-active', active);
-      tab.setAttribute('aria-selected', active ? 'true' : 'false');
-      tab.tabIndex = active ? 0 : -1;
-    }
-    for (const panel of document.querySelectorAll('[data-ribbon-panel]')) {
-      panel.hidden = panel.id !== selected.getAttribute('aria-controls');
-    }
-    if (focusTab) selected.focus();
-  }
-
   function focusableIn(container) {
     return Array.from(container.querySelectorAll(
       'button:not([disabled]):not([hidden]), textarea:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
@@ -2547,23 +2529,6 @@
     els.openTextButton.addEventListener('click', function () {
       openDocDialog();
     });
-    const ribbonTabs = Array.from(document.querySelectorAll('[data-ribbon-tab]'));
-    for (const tab of ribbonTabs) {
-      tab.addEventListener('click', function () {
-        setRibbonTab(tab.getAttribute('data-ribbon-tab'));
-      });
-      tab.addEventListener('keydown', function (event) {
-        const index = ribbonTabs.indexOf(tab);
-        let nextIndex = -1;
-        if (event.key === 'ArrowRight') nextIndex = (index + 1) % ribbonTabs.length;
-        else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + ribbonTabs.length) % ribbonTabs.length;
-        else if (event.key === 'Home') nextIndex = 0;
-        else if (event.key === 'End') nextIndex = ribbonTabs.length - 1;
-        if (nextIndex < 0) return;
-        event.preventDefault();
-        setRibbonTab(ribbonTabs[nextIndex].getAttribute('data-ribbon-tab'), true);
-      });
-    }
     els.docCloseButton.addEventListener('click', closeDocDialog);
     els.docDoneButton.addEventListener('click', closeDocDialog);
     els.docChooseFileButton.addEventListener('click', function () {
@@ -2592,6 +2557,21 @@
         if (details) details.open = false;
       });
     }
+    // Close a slider popover when clicking anywhere else (or pressing Esc).
+    document.addEventListener('pointerdown', function (event) {
+      for (const dropdown of document.querySelectorAll('.rb-dropdown[open]')) {
+        if (!dropdown.contains(event.target)) dropdown.open = false;
+      }
+    }, true);
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape') return;
+      const open = document.querySelector('.rb-dropdown[open]');
+      if (open) {
+        open.open = false;
+        const summary = open.querySelector('summary');
+        if (summary) summary.focus();
+      }
+    }, true);
     els.textFileInput.addEventListener('change', function () {
       const file = els.textFileInput.files && els.textFileInput.files[0];
       els.textFileInput.value = '';
@@ -2742,8 +2722,32 @@
       const positions = queue
         .map(function (ch) { return firstOccurrence(ch, 0); })
         .filter(function (i) { return i >= 0; });
+      // Re-recording a selection starts from a clean slate: drop the saved
+      // handwritten glyphs for the selected characters so they show as missing
+      // again until the user writes and confirms the new ones.
+      let clearedGlyphs = 0;
+      for (const ch of queue) {
+        if (state.glyphs[ch]) {
+          delete state.glyphs[ch];
+          clearedGlyphs += 1;
+        }
+        if (state.importedAdjust && state.importedAdjust[ch]) delete state.importedAdjust[ch];
+      }
+      if (clearedGlyphs) {
+        lastAdjustTarget = null;
+        lastExportFile = null;
+        refreshNormalized();
+        schedulePreviewFontRebuild();
+        saveStateNow();
+      }
       if (positions.length && setEditPosition(positions[0], { positions: positions, rerecord: true })) {
-        setStatus('将重新录入选中的 ' + queue.length + ' 个字符。');
+        if (clearedGlyphs) {
+          renderAll();
+          scrollTargetIntoView();
+        }
+        setStatus((clearedGlyphs
+          ? '已清除选区中 ' + clearedGlyphs + ' 个已录字形，'
+          : '') + '将重新录入选中的 ' + queue.length + ' 个字符。');
       }
     });
 

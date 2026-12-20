@@ -317,9 +317,10 @@ for (const text of ['打算如何开始？', '你打算以什么顺序录入？'
   '打开我的文稿，按照文稿的顺序']) {
   require(indexHtml.includes(text), `onboarding copy is present: ${text}`);
 }
-for (const id of ['ribbonTabEdit', 'ribbonTabMove', 'ribbonTabTools', 'ribbonTabFiles',
-  'alignCurrentButton', 'alignAllButton', 'docDialog', 'docChooseFileButton',
-  'rerecordSelectionButton', 'floatToolbar', 'correctionCanvas', 'queueChips']) {
+for (const id of ['confirmButton', 'alignCurrentButton', 'alignAllButton',
+  'fontSizeDropdown', 'strokeWidthDropdown', 'smoothStrengthDropdown',
+  'docDialog', 'docChooseFileButton', 'rerecordSelectionButton', 'floatToolbar',
+  'correctionCanvas', 'queueChips']) {
   require(indexHtml.includes(`id="${id}"`), `UI control is present: #${id}`);
 }
 require(!indexHtml.includes('id="presetSelect"'), 'old right-side preset select was removed');
