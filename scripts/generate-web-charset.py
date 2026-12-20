@@ -3,25 +3,23 @@
 
 Digits + letters + the most frequent hanzi of the corpus, ordered by descending
 frequency (symbols are left to the user's document). By default the corpus is
-the user's Obsidian vault: every Markdown note under it (hidden folders and the
-AGENTS.md instruction file excluded), counting raw hanzi occurrences. Pass PDF
-paths to use the older textbook mode instead, where each book's counts are
-normalised by that book's total hanzi count before being summed, so books of
-different length contribute equally.
+the reference medical textbooks (人卫版): each book's counts are normalised by
+that book's total hanzi count before being summed, so books of different length
+contribute equally. Pass `--notes-dir DIR` to count the raw hanzi occurrences
+of every Markdown note in an Obsidian vault instead (hidden folders and the
+AGENTS.md instruction file excluded).
 
 Requires PyMuPDF only for PDF mode (`python3 -m pip install pymupdf`).
 
 Usage:
   python3 scripts/generate-web-charset.py [--top N] [--out PATH] [--notes-dir DIR] [PDF ...]
-With no arguments the Obsidian notes are used; if that folder is absent the
-default textbooks are used.
+With no arguments the default medical textbooks are used.
 """
 import argparse
 import collections
 import json
 import os
 
-DEFAULT_NOTES_DIR = "/Users/strylee/Documents/Obsidian Vault"
 DEFAULT_PDFS = [
     "/Users/strylee/Library/Containers/com.tencent.xinWeChat/Data/Documents/"
     "xwechat_files/wxid_lkthlens5agw22_1726/msg/file/2026-12/药理学.pdf",
@@ -115,19 +113,16 @@ def main():
     parser.add_argument(
         "--notes-dir",
         default=None,
-        help="Obsidian vault folder; default is the user's vault and Markdown notes are scanned.",
+        help="Obsidian vault folder; when given, Markdown notes are scanned instead of the textbooks.",
     )
     parser.add_argument("--top", type=int, default=DEFAULT_TOP)
     parser.add_argument("--out", default=DEFAULT_OUT)
     args = parser.parse_args()
 
-    use_notes = bool(args.notes_dir) or not args.pdfs
-    if use_notes:
-        notes_dir = args.notes_dir or DEFAULT_NOTES_DIR
-        if not os.path.isdir(notes_dir):
-            if args.notes_dir:
-                raise SystemExit("notes directory not found: %s" % notes_dir)
-            use_notes = False
+    use_notes = bool(args.notes_dir)
+    notes_dir = args.notes_dir
+    if use_notes and not os.path.isdir(notes_dir):
+        raise SystemExit("notes directory not found: %s" % notes_dir)
 
     if use_notes:
         hanzi, files, distinct, total, covered = note_frequencies(notes_dir, args.top)

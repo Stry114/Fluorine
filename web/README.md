@@ -14,13 +14,27 @@ Fluorine 的静态网页版：在 iPad 上用 Apple Pencil 写自己的字体，
 
 在 iPad 上可通过同一局域网的 `http://<Mac 的 IP>:8080/` 打开；写字、预览和导出不需要服务器。需要离线缓存（PWA）时，请把 `web/` 目录部署到 HTTPS 静态托管（GitHub Pages、Cloudflare Pages 等），再在 Safari 里“添加到主屏幕”。
 
+### 本地调试
+
+开发网页版时用 `./scripts/debug-web.sh`。它会监听 `http://127.0.0.1:8090/`（禁用缓存），打开一个单独的 Chrome 调试窗口并自动打开 DevTools；保存 `web/` 下的文件后，通过 DevTools Protocol 自动刷新页面，不向页面注入脚本，也不受 Service Worker 缓存影响。默认配置目录 `.build/web-debug-profile` 会保留录入进度；按 `Ctrl-C` 或退出调试 Chrome 会一并停掉本地服务。
+
+```sh
+./scripts/debug-web.sh                 # 保留调试进度；改文件后自动刷新
+./scripts/debug-web.sh --fresh         # 临时配置：全新首次引导和 IndexedDB，退出即丢弃
+./scripts/debug-web.sh --port 8091     # 默认 8090 被占用时换端口
+./scripts/debug-web.sh --no-watch      # 只打开 DevTools，不自动刷新
+./scripts/debug-web.sh --serve-only    # 只启动本地无缓存服务，不启动 Chrome
+```
+
+默认只监听 `127.0.0.1`，不暴露到局域网；iPad 真机测试继续用监听局域网的 `./scripts/serve-web.sh`。自动调试需要 Chrome/Chromium/Edge，可用 `--browser /path/to/chrome` 或环境变量 `FLUORINE_BROWSER` 指定。
+
 ## 功能
 
 - 打开或粘贴文段：TXT、Markdown、DOCX（浏览器内解包读取 `word/document.xml`）、**PDF**（vendored pdf.js 提取文字，含中文 CMap/ToUnicode；扫描件/图片型 PDF 无文字时会提示）。全部在浏览器内完成，无后端。
 - 按字符在文段中首次出现的顺序生成待录入队列；点击段落中的字或队列项可重新录入。
-- **未上传文段时使用默认常用字清单**作为输入序列：数字 `0-9`、大小写字母，再加按笔记字频降序排列的前 1000 个常用汉字，以及**常用标点符号**（每个标点插在前几行文字的中间、每行一个，不再单独占一行）；共 1083 字。词频统计来自本地 Obsidian Vault（默认 `/Users/strylee/Documents/Obsidian Vault`）：扫描库内 156 个 Markdown 笔记（排除隐藏目录和 `AGENTS.md`），共 242115 个汉字、2355 个不同汉字，取出现次数前 1000 个字（并列按 Unicode 码位排序），覆盖全部笔记汉字频次的 95.1%。清单以可读行排布在预览中；打开或粘贴文段后即被替换。数据见 `src/charset.js`，可用 `scripts/generate-web-charset.py [--notes-dir DIR] [--top N] [--out PATH]` 重新统计；传入 PDF 路径则使用旧的三本教材「每本书先除以该书汉字总数再相加」统计方式。
-- **启动引导弹窗**：先选「继续录入（读取浏览器缓存）/ 打开底稿字体 TTF / 从头开始」，再选「打开文稿（TXT / MD / DOCX / PDF）/ 从 Obsidian 笔记高频字表开始」；若缓存中已有文稿且选择了继续录入，则跳过第二步。
-- **预设文段「药理学药名全集」**：从《药理学》教材中英文名词对照索引提取的 1156 条药名（每行一个）。可在引导弹窗第二步或文段面板的「预设文段」下拉中切换；选择后作为普通文段，可编辑、可随时切回默认高频字表。数据见 `src/presets.js`，由 `scripts/generate-web-presets.py` 生成。
+- **未上传文段时使用「医学常用字表」**作为输入序列：数字 `0-9`、大小写字母，再加按 1000 个人卫版医学教材常用字频率降序排列的常用汉字，以及**常用标点符号**（每个标点插在前几行文字的中间、每行一个，不再单独占一行）；共 1083 字。词频来自三本教材（药理学、病理生理学、局部解剖学）：**每本书先除以该书汉字总数（相对频率）再相加**，合并 2613 个不同字，前 1000 字覆盖加权词频约 96.3%。清单以可读行排布在预览中；打开或粘贴文段后即被替换。数据见 `src/charset.js`，可用 `scripts/generate-web-charset.py [--top N] [--out PATH] [PDF ...]` 重新统计；加 `--notes-dir DIR` 则改为按 Obsidian 笔记词频统计。
+- **启动引导弹窗**：第一步「打算如何开始？」有读缓存（有缓存时才显示；继续上次的工作）/ 从头开始 / 打开 TTF 三个带插图的选项和提示语；第二步「你打算以什么顺序录入？」有医学常用字表（1000个人卫版医学教材常用字按频率排序）/ 药理学名词表（涵盖药理学教材所有药物）/ 自定义文稿（打开我的文稿，按照文稿的顺序）。未选择前后台整块 `inert`，并屏蔽点按、焦点、读屏、滚动和快捷键；遮罩与载入状态写在首屏 HTML 中，脚本以 `defer` 预加载，加载慢时也先显示遮罩和加载提示，不会露出可操作的后台，也不会先闪一下「读缓存」。选择读缓存会直接恢复上次的进度并进入工作台。
+- **药理学名词表**：从《药理学》教材中英文名词对照索引提取的 1156 条药名（每行一个）。可在引导弹窗第二步或文段面板的「预设文段」下拉中切换；选择后作为普通文段，可编辑、可随时切回医学常用字表。数据见 `src/presets.js`，由 `scripts/generate-web-presets.py` 生成。
 - Apple Pencil 书写：`PointerEvent` 采集，支持压感、倾斜、合并事件（`getCoalescedEvents`）和悬停诊断；默认忽略手指，作为掌托抑制。
 - **防抖平滑（可开关 + 幅度可调，默认开、50%）**：采集时对采样点做低通（EMA，α = 1 − 平滑幅度/100，下限 0.05）抑制手抖；幅度越大越平滑（0% 不额外平滑、90% 最强）。预览与导出共用同一份稳定后的笔迹（所见即所得）。设置行「防抖平滑」复选框与「平滑幅度」滑块控制。
 - 写完一个字符**按书写原样保存**：笔迹直接以字体坐标采集（方框左缘为 x=0、方框所坐的预览基线为 y=0、方框边长 = 1000 单位），不做自动重心、位置或大小校正。水平排列不移动写好的字的相对位置：字宽（advance）= 墨迹最右缘（不加额外右留白），也就是下一个字碰撞框的最左缘，字与字按书写原样首尾相接排列；导出 TTF 使用同一排列。
@@ -98,8 +112,8 @@ Fluorine 的静态网页版：在 iPad 上用 Apple Pencil 写自己的字体，
 | 文件 | 对应原生实现 |
 | --- | --- |
 | `src/models.js` | `Models.swift`、`ParagraphPlanner.swift` |
-| `src/charset.js` | 默认常用字清单（数字/字母/符号 + Obsidian 笔记词序汉字），由 `scripts/generate-web-charset.py` 生成 |
-| `src/presets.js` | 内置预设文段：药理学药名全集（1156 条），由 `scripts/generate-web-presets.py` 生成 |
+| `src/charset.js` | 医学常用字表（数字/字母/符号 + 三本教材词序汉字），由 `scripts/generate-web-charset.py` 生成 |
+| `src/presets.js` | 内置预设文段：药理学名词表（1156 条），由 `scripts/generate-web-presets.py` 生成 |
 | `src/geometry.js` | `StrokeGeometry.swift` |
 | `src/notebook.js` | 网页版「笔记本格」几何：原样保留笔迹 + 微调变换 + 旧格式迁移（网页版书写/导出走这条路径） |
 | `src/normalizer.js` | `GlyphMetricsNormalizer.swift`（保留用于与 Swift 逐字节对照测试；网页版书写不再调用自动校正） |

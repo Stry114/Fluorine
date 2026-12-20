@@ -11,6 +11,15 @@
   const TRACKPAD_SIZE = { width: 1, height: 1 };
 
   const els = {
+    appShell: document.getElementById('appShell'),
+    onboardCard: document.getElementById('onboardCard'),
+    onboardLoading: document.getElementById('onboardLoading'),
+    onboardLoadingMark: document.getElementById('onboardLoadingMark'),
+    onboardLoadingTitle: document.getElementById('onboardLoadingTitle'),
+    onboardLoadingHint: document.getElementById('onboardLoadingHint'),
+    onboardRetry: document.getElementById('onboardRetry'),
+    onboardStep2Title: document.getElementById('onboardStep2Title'),
+    onboardStep2Desc: document.getElementById('onboardStep2Desc'),
     topbar: document.querySelector('.topbar'),
     openTextButton: document.getElementById('openTextButton'),
     textFileInput: document.getElementById('textFileInput'),
@@ -960,7 +969,7 @@
   function renderAll() {
     els.paragraphInput.value = state.paragraphText;
     els.paragraphName.textContent = state.paragraphName ||
-      (state.paragraphText.trim() ? '未命名文段' : 'Obsidian 笔记高频字表');
+      (state.paragraphText.trim() ? '未命名文段' : '医学常用字表');
     els.presetSelect.value = state.paragraphText.trim() === ''
       ? 'default'
       : (F.Presets && state.paragraphText === F.Presets.drugs.text ? 'drugs' : 'custom');
@@ -2183,8 +2192,9 @@
     });
     els.onboardContinue.addEventListener('click', function () {
       if (!onboardingHasCache()) return;
-      if (state.paragraphText.trim()) closeOnboarding();
-      else showOnboardStep(2);
+      // Resume immediately: either the saved paragraph already identifies the
+      // order, or an empty paragraph means the default 医学常用字表 is in use.
+      closeOnboarding();
     });
     els.onboardFont.addEventListener('click', function () {
       els.fontFileInput.click();
@@ -2208,6 +2218,45 @@
     els.onboardDefault.addEventListener('click', onboardChooseDefault);
     els.onboardDrugs.addEventListener('click', function () {
       applyPreset('drugs');
+    });
+    // The onboarding is the only modal without a close button: keep keyboard
+    // focus inside the visible step (older browsers may not support `inert`)
+    // and never let Escape dismiss the gate.
+    els.onboarding.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const buttons = visibleOnboardButtons();
+      if (!buttons.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      const active = document.activeElement;
+      const inside = buttons.indexOf(active) !== -1;
+      if (event.shiftKey) {
+        if (!inside || active === first) {
+          last.focus();
+          event.preventDefault();
+        }
+      } else if (!inside || active === last) {
+        first.focus();
+        event.preventDefault();
+      }
+    });
+    document.addEventListener('focusin', function (event) {
+      if (els.onboarding.hidden) return;
+      if (els.onboarding.contains(event.target)) return;
+      focusOnboard();
+    });
+    // Clicking the dimmed backdrop is a no-op: it must not dismiss the gate
+    // or leave keyboard focus on the locked page behind it.
+    els.onboarding.addEventListener('click', function (event) {
+      if (event.target !== els.onboarding) return;
+      focusOnboard();
     });
     els.presetSelect.addEventListener('change', function () {
       applyPreset(els.presetSelect.value);
@@ -2425,6 +2474,9 @@
     });
 
     window.addEventListener('keydown', function (event) {
+      // The onboarding gate owns the screen until the user picks a way to
+      // start: typing shortcuts must not edit or clear background strokes.
+      if (!els.onboarding.hidden) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === 'TEXTAREA' || tag === 'INPUT') return;
@@ -2467,19 +2519,112 @@
 
   /* ---------------- Onboarding ---------------- */
 
+  let onboardLoadTimer = 0;
+
   function onboardingHasCache() {
     return characterCount() > 0 || state.paragraphText.trim().length > 0;
   }
 
-  function showOnboardStep(step) {
-    els.onboardStep1.hidden = step !== 1;
-    els.onboardStep2.hidden = step !== 2;
+  // Until the user confirms how to start, the whole background is inert (no
+  // pointer, focus, screen-reader or keyboard access) and the page behind the
+  // gate cannot scroll. This also runs before the first paint via the HTML:
+  // the overlay is visible from the initial markup, not added after init.
+  function setAppLocked(locked) {
+    if (els.appShell) {
+      if (locked) {
+        els.appShell.setAttribute('inert', '');
+        els.appShell.setAttribute('aria-hidden', 'true');
+      } else {
+        els.appShell.removeAttribute('inert');
+        els.appShell.removeAttribute('aria-hidden');
+      }
+    }
+    document.body.classList.toggle('onboarding-open', locked);
+  }
+
+  function visibleOnboardButtons() {
+    const step = els.onboardStep1.hidden ? els.onboardStep2 : els.onboardStep1;
+    return Array.from(step.querySelectorAll('.onboard-btn')).filter(function (button) {
+      return !button.hidden && !button.disabled && button.getClientRects().length > 0;
+    });
+  }
+
+  function focusOnboard() {
+    if (els.onboarding.hidden) return;
+    const target = visibleOnboardButtons()[0] || els.onboardCard;
+    if (!target) return;
+    try {
+      target.focus({ preventScroll: true });
+    } catch (error) {
+      target.focus();
+    }
+  }
+
+  // Shown from the very first HTML paint while persisted state is still being
+  // read. A slow IndexedDB / tablet never exposes an operable background.
+  function showOnboardingLoading() {
+    if (els.onboarding.hidden) return;
+    els.onboardLoading.hidden = false;
+    els.onboardLoading.classList.remove('is-error');
+    els.onboardStep1.hidden = true;
+    els.onboardStep2.hidden = true;
+    els.onboardRetry.hidden = true;
+    els.onboardLoadingTitle.textContent = '正在准备你的字体工作台…';
+    els.onboardLoadingHint.textContent = '正在读取本地保存的进度，马上就好。';
+    if (onboardLoadTimer) clearTimeout(onboardLoadTimer);
+    onboardLoadTimer = setTimeout(function () {
+      onboardLoadTimer = 0;
+      els.onboardLoadingHint.textContent = '正在读取本地保存的进度，首次打开可能稍慢，请再等一会儿。';
+    }, 2500);
+  }
+
+  function showOnboardingLoadError() {
+    if (onboardLoadTimer) {
+      clearTimeout(onboardLoadTimer);
+      onboardLoadTimer = 0;
+    }
     els.onboarding.hidden = false;
-    els.onboardContinue.disabled = !onboardingHasCache();
+    setAppLocked(true);
+    els.onboardStep1.hidden = true;
+    els.onboardStep2.hidden = true;
+    els.onboardLoading.hidden = false;
+    els.onboardLoading.classList.add('is-error');
+    els.onboardLoadingTitle.textContent = '载入时出了点问题';
+    els.onboardLoadingHint.textContent = '本地保存的进度仍在浏览器里。请点“重新载入”再试一次。';
+    els.onboardRetry.hidden = false;
+    try {
+      els.onboardRetry.focus({ preventScroll: true });
+    } catch (error) {
+      els.onboardRetry.focus();
+    }
+  }
+
+  function showOnboardStep(step) {
+    if (onboardLoadTimer) {
+      clearTimeout(onboardLoadTimer);
+      onboardLoadTimer = 0;
+    }
+    const isStep2 = step === 2;
+    const hasCache = onboardingHasCache();
+    els.onboarding.hidden = false;
+    setAppLocked(true);
+    els.onboardLoading.hidden = true;
+    els.onboardLoading.classList.remove('is-error');
+    els.onboardStep1.hidden = isStep2;
+    els.onboardStep2.hidden = !isStep2;
+    // No saved work, no “读缓存” option at all (not a greyed-out button).
+    els.onboardContinue.hidden = !hasCache;
+    els.onboardContinue.disabled = !hasCache;
+    els.onboardCard.setAttribute('aria-labelledby', isStep2 ? 'onboardStep2Title' : 'onboardTitle');
+    els.onboardCard.setAttribute('aria-describedby', isStep2 ? 'onboardStep2Desc' : 'onboardDesc');
+    els.onboardCard.removeAttribute('aria-label');
+    els.onboarding.scrollTop = 0;
+    window.requestAnimationFrame(focusOnboard);
   }
 
   function closeOnboarding() {
     els.onboarding.hidden = true;
+    setAppLocked(false);
   }
 
   function applyPreset(value) {
@@ -2511,7 +2656,7 @@
         location.hostname !== '127.0.0.1') {
       return;
     }
-    window.addEventListener('load', function () {
+    const start = function () {
       const hadController = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker.addEventListener('controllerchange', function () {
         // A new service worker took over from an older one: reload once so the
@@ -2535,7 +2680,12 @@
       }).catch(function (error) {
         console.warn('Service worker registration failed', error);
       });
-    });
+    };
+    // init() awaits IndexedDB, so with deferred scripts it can finish after
+    // the window load event has already fired. Register immediately in that
+    // case instead of waiting for an event that will never come again.
+    if (document.readyState === 'complete') start();
+    else window.addEventListener('load', start);
   }
 
   // One-time compaction of old (uncompressed) stored strokes to shrink storage.
@@ -2587,16 +2737,31 @@
     setStatus((restoredBase ? '已恢复底稿字体“' + importedFont.familyName + '”。' : '') +
       (state.paragraphText.trim()
       ? '已载入本地保存的文段和字形。'
-      : '未上传文段：已载入 Obsidian 笔记高频字表（数字、字母 + 按笔记字频排序的前 1000 个常用汉字；符号随文段录入）。打开或粘贴文段可替换它。'));
+      : '未上传文段：已载入医学常用字表（数字、字母 + 1000 个人卫版医学教材常用字按频率排序）。打开或粘贴文段可替换它。'));
 
     showOnboardStep(1);
     saveStateNow();
     registerServiceWorker();
   }
 
+  function boot() {
+    // The overlay is already on screen from the initial HTML; this only
+    // refreshes the loading copy and starts the "still loading" hint timer
+    // while IndexedDB / the saved base font are being read.
+    showOnboardingLoading();
+    init().catch(function (error) {
+      console.error('Fluorine failed to initialize', error);
+      showOnboardingLoadError();
+    });
+  }
+
+  els.onboardRetry.addEventListener('click', function () {
+    window.location.reload();
+  });
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
+    document.addEventListener('DOMContentLoaded', boot);
   } else {
-    init();
+    boot();
   }
 })();

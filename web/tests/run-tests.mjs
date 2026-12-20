@@ -234,7 +234,7 @@ const DC = Fluorine.DefaultCharset;
 require(DC.characters.length === 1083, `default charset size ${DC.characters.length} != 1083`);
 require(DC.characters[0] === '0' && DC.characters.includes('A') && DC.characters.includes('a'), 'digits precede letters');
 require(DC.hanzi.length === 1000 && new Set(DC.hanzi).size === 1000, 'default hanzi list has 1000 distinct characters');
-require(DC.hanzi[0] === '性' && DC.hanzi[1] === '血', 'hanzi ordered by Obsidian note frequency (性, 血 first)');
+require(DC.characters.indexOf('的') === 65 && DC.hanzi[0] === '的', 'hanzi ordered by textbook frequency (的 first)');
 require(['，', '。', '、', '；', '：', '！', '？'].every(function (p) { return DC.characters.includes(p); }),
   'common punctuation included in the default list');
 require(DC.sequence.split('\n')[0] === '01234，56789', 'punctuation inserted inside the first row (one per line)');
@@ -246,7 +246,7 @@ require(
 // Drug-name preset from the pharmacology textbook index.
 const PR = Fluorine.Presets.drugs;
 const drugLines = PR.text.split('\n');
-require(PR.name === '药理学药名全集', 'drug preset name');
+require(PR.name === '药理学名词表', 'drug preset name');
 require(drugLines.length === 1156, `drug preset lines ${drugLines.length} != 1156`);
 require(drugLines[0] === 'γ-亚麻酸' && drugLines.includes('阿司匹林'), 'drug preset content');
 require(PR.text.includes('\n') && !PR.text.includes('灰婴综合征'), 'drug preset excludes non-drug term');
