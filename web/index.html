@@ -10,30 +10,30 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Fluorine">
-  <link rel="manifest" href="manifest.webmanifest?v=56">
+  <link rel="manifest" href="manifest.webmanifest?v=57">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <title>Fluorine Web · 用手写生成字体</title>
-  <link rel="stylesheet" href="styles.css?v=56">
+  <link rel="stylesheet" href="styles.css?v=57">
   <!--
     关键脚本提前用 defer 下载执行：页面可以先画出遮罩和“正在载入”提示，
     不再等全部脚本（含 pdf.js 等大文件）就绪后才显示引导，慢网下也不会露出可操作的后台。
   -->
-  <script defer src="src/models.js?v=56"></script>
-  <script defer src="src/charset.js?v=56"></script>
-  <script defer src="src/presets.js?v=56"></script>
-  <script defer src="src/geometry.js?v=56"></script>
-  <script defer src="src/normalizer.js?v=56"></script>
-  <script defer src="src/font-builder.js?v=56"></script>
-  <script defer src="vendor/pdf.min.js?v=56"></script>
-  <script defer src="vendor/pdf.worker.min.js?v=56"></script>
-  <script defer src="src/docx.js?v=56"></script>
-  <script defer src="vendor/opentype.min.js?v=56"></script>
-  <script defer src="src/imported-font.js?v=56"></script>
-  <script defer src="src/notebook.js?v=56"></script>
-  <script defer src="src/alignment.js?v=56"></script>
-  <script defer src="src/store.js?v=56"></script>
-  <script defer src="src/app.js?v=56"></script>
+  <script defer src="src/models.js?v=57"></script>
+  <script defer src="src/charset.js?v=57"></script>
+  <script defer src="src/presets.js?v=57"></script>
+  <script defer src="src/geometry.js?v=57"></script>
+  <script defer src="src/normalizer.js?v=57"></script>
+  <script defer src="src/font-builder.js?v=57"></script>
+  <script defer src="vendor/pdf.min.js?v=57"></script>
+  <script defer src="vendor/pdf.worker.min.js?v=57"></script>
+  <script defer src="src/docx.js?v=57"></script>
+  <script defer src="vendor/opentype.min.js?v=57"></script>
+  <script defer src="src/imported-font.js?v=57"></script>
+  <script defer src="src/notebook.js?v=57"></script>
+  <script defer src="src/alignment.js?v=57"></script>
+  <script defer src="src/store.js?v=57"></script>
+  <script defer src="src/app.js?v=57"></script>
 </head>
 <body class="onboarding-open">
   <!-- 引导完成前整块后台界面都是 inert：点击、键盘焦点、读屏和快捷键都不能操作它。 -->
@@ -41,7 +41,7 @@
   <svg class="icon-sprite" aria-hidden="true" focusable="false">
     <symbol id="ic-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L20 6.5"/></symbol>
     <symbol id="ic-undo" viewBox="0 0 24 24"><path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-4"/></symbol>
-    <symbol id="ic-rewrite" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="ic-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></symbol>
     <symbol id="ic-selection" viewBox="0 0 24 24"><path d="M6 4v16M18 4v16M9 8h6M9 12h6M9 16h4"/></symbol>
     <symbol id="ic-reset-all" viewBox="0 0 24 24"><path d="M4 5h9M4 10h6M4 15h6"/><path d="M18.5 9.5a6 6 0 1 0 .6 6.5"/><path d="M19 4.5V10h-5.5"/></symbol>
     <symbol id="ic-next" viewBox="0 0 24 24"><path d="M5 5l7 7-7 7"/><path d="M17 5v14"/></symbol>
@@ -120,7 +120,7 @@
             <span class="rb-label">撤销一笔</span>
           </button>
           <button type="button" class="rb-btn" id="clearStrokesButton" title="重写当前字（清空当前笔迹）">
-            <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-rewrite"></use></svg></span>
+            <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-trash"></use></svg></span>
             <span class="rb-label">重写</span>
           </button>
 
@@ -296,7 +296,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-4"/></svg>
         </button>
         <button type="button" class="ft-btn" id="ftRewrite" title="重写单字（清空当前笔迹）" aria-label="重写单字">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-trash"></use></svg>
         </button>
         <span class="ft-sep" aria-hidden="true"></span>
         <button type="button" class="ft-btn" id="ftUp" title="上移" aria-label="上移">

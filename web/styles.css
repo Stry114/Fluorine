@@ -4524,3 +4524,36 @@ body {
     margin-left: 0;
   }
 }
+
+/* Floating quick toolbar: quiet at rest; only the confirm action is accent-filled. */
+.float-toolbar .ft-btn {
+  border-radius: 50%;
+  background-color: transparent;
+  color: var(--ink-soft);
+}
+
+.float-toolbar .ft-btn:not(.ft-primary):not(:disabled):hover {
+  background-color: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.float-toolbar .ft-btn:not(.ft-primary):not(:disabled):active {
+  background-color: var(--ui-control-press);
+  color: var(--accent-strong);
+}
+
+.float-toolbar .ft-btn.ft-primary {
+  border-radius: 50%;
+  background-color: var(--accent);
+  color: #fff;
+}
+
+.float-toolbar .ft-btn.ft-primary:hover {
+  background-color: var(--accent-strong);
+  color: #fff;
+}
+
+.float-toolbar .ft-btn.ft-primary:disabled {
+  background-color: var(--accent);
+  color: #fff;
+}
