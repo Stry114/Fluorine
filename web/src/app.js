@@ -76,7 +76,6 @@
     correctionCanvas: document.getElementById('correctionCanvas'),
     correctionStats: document.getElementById('correctionStats'),
     lastPointerBadge: document.getElementById('lastPointerBadge'),
-    writingHint: document.getElementById('writingHint'),
     strokeWidthInput: document.getElementById('strokeWidthInput'),
     strokeWidthValue: document.getElementById('strokeWidthValue'),
     previewFontSizeInput: document.getElementById('previewFontSizeInput'),
@@ -810,10 +809,10 @@
       // the overlay box only marks its position.
       span.textContent = character;
       span.title = ownRecorded
-        ? '点击重新录入“' + character + '”'
+        ? '重新录入：' + character
         : (recorded
-          ? '底稿字形（尚未自录），点击重新录入“' + character + '”'
-          : '点击录入“' + character + '”');
+          ? '底稿字形：' + character + '（可重新录入）'
+          : '录入：' + character);
       fragment.appendChild(span);
       if (isTarget) {
         // Zero-size inline-block whose bottom edge sits on the line baseline.
@@ -864,7 +863,7 @@
       button.type = 'button';
       button.className = 'queue-chip';
       button.textContent = character;
-      button.title = '选择“' + character + '”';
+      button.title = '选择字符：' + character;
       if (character === current) {
         button.classList.add('is-current');
       }
@@ -2054,14 +2053,7 @@
     c.fillStyle = '#eef1f5';
     c.fillRect(0, 0, width, height);
 
-    if (!info.glyph) {
-      c.fillStyle = 'rgba(23, 21, 31, 0.34)';
-      c.font = '12px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(info.target ? '书写后显示预览' : '选择字符后预览', width / 2, height / 2);
-      return;
-    }
+    if (!info.glyph) return;
 
     const glyph = info.glyph;
     const bounds = glyph.bounds || contourBounds(glyph.contours);
@@ -2160,10 +2152,7 @@
       return Number.isFinite(value) ? Math.round(value).toString() : '—';
     };
     if (!info.glyph) {
-      const message = info.target
-        ? '写下笔画后实时显示字形外框与 advance（按书写原样，不自动校正）。'
-        : '选择字符并书写后显示字形参数。';
-      els.correctionStats.innerHTML = '<div class="empty">' + message + '</div>';
+      els.correctionStats.innerHTML = '';
       return;
     }
     const glyph = info.glyph;
@@ -2526,7 +2515,7 @@
       tab.hidden = !visibleTab;
       tab.classList.toggle('is-active', active);
       tab.setAttribute('aria-pressed', active ? 'true' : 'false');
-      tab.title = active ? '当前标签：' + tab.textContent : '切换到「' + tab.textContent + '」';
+      tab.title = active ? '当前标签页：' + tab.textContent : '切换至' + tab.textContent + '标签页';
     }
   }
 
@@ -3112,9 +3101,6 @@
     els.penOnlyInput.addEventListener('change', function () {
       state.penOnly = els.penOnlyInput.checked;
       scheduleSave();
-      els.writingHint.textContent = state.penOnly
-        ? '在框内书写；横向滑动选择需重录的字符。请先落笔，再放置手掌。'
-        : '已允许手指书写。在框内书写；横向滑动选择需重录的字符。';
     });
 
     els.exportButton.addEventListener('click', openExportPage);

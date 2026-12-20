@@ -4557,3 +4557,11 @@ body {
   background-color: var(--accent);
   color: #fff;
 }
+
+.editor-panel .preview-label {
+  justify-content: flex-end;
+}
+
+.canvas-badge:empty {
+  display: none;
+}

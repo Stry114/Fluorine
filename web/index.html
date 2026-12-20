@@ -10,30 +10,30 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Fluorine">
-  <link rel="manifest" href="manifest.webmanifest?v=57">
+  <link rel="manifest" href="manifest.webmanifest?v=59">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <title>Fluorine Web · 用手写生成字体</title>
-  <link rel="stylesheet" href="styles.css?v=57">
+  <link rel="stylesheet" href="styles.css?v=59">
   <!--
     关键脚本提前用 defer 下载执行：页面可以先画出遮罩和“正在载入”提示，
     不再等全部脚本（含 pdf.js 等大文件）就绪后才显示引导，慢网下也不会露出可操作的后台。
   -->
-  <script defer src="src/models.js?v=57"></script>
-  <script defer src="src/charset.js?v=57"></script>
-  <script defer src="src/presets.js?v=57"></script>
-  <script defer src="src/geometry.js?v=57"></script>
-  <script defer src="src/normalizer.js?v=57"></script>
-  <script defer src="src/font-builder.js?v=57"></script>
-  <script defer src="vendor/pdf.min.js?v=57"></script>
-  <script defer src="vendor/pdf.worker.min.js?v=57"></script>
-  <script defer src="src/docx.js?v=57"></script>
-  <script defer src="vendor/opentype.min.js?v=57"></script>
-  <script defer src="src/imported-font.js?v=57"></script>
-  <script defer src="src/notebook.js?v=57"></script>
-  <script defer src="src/alignment.js?v=57"></script>
-  <script defer src="src/store.js?v=57"></script>
-  <script defer src="src/app.js?v=57"></script>
+  <script defer src="src/models.js?v=59"></script>
+  <script defer src="src/charset.js?v=59"></script>
+  <script defer src="src/presets.js?v=59"></script>
+  <script defer src="src/geometry.js?v=59"></script>
+  <script defer src="src/normalizer.js?v=59"></script>
+  <script defer src="src/font-builder.js?v=59"></script>
+  <script defer src="vendor/pdf.min.js?v=59"></script>
+  <script defer src="vendor/pdf.worker.min.js?v=59"></script>
+  <script defer src="src/docx.js?v=59"></script>
+  <script defer src="vendor/opentype.min.js?v=59"></script>
+  <script defer src="src/imported-font.js?v=59"></script>
+  <script defer src="src/notebook.js?v=59"></script>
+  <script defer src="src/alignment.js?v=59"></script>
+  <script defer src="src/store.js?v=59"></script>
+  <script defer src="src/app.js?v=59"></script>
 </head>
 <body class="onboarding-open">
   <!-- 引导完成前整块后台界面都是 inert：点击、键盘焦点、读屏和快捷键都不能操作它。 -->
@@ -81,7 +81,7 @@
         <button type="button" class="titlebar-icon-button" id="saveButtonTop" title="保存字体" aria-label="保存字体">
           <svg aria-hidden="true"><use href="#ic-export"></use></svg>
         </button>
-        <button type="button" class="titlebar-icon-button" id="helpButtonTop" title="字体安装教程" aria-label="字体安装教程">
+        <button type="button" class="titlebar-icon-button" id="helpButtonTop" title="字体安装说明" aria-label="字体安装教程">
           <svg aria-hidden="true"><use href="#ic-help"></use></svg>
         </button>
       </div>
@@ -94,7 +94,7 @@
         <span class="imported-font-label" id="importedFontLabel" hidden></span>
         <span class="recorded-stat" id="recordedStat">已录入 0 个字符</span>
         <details class="more-menu" id="moreMenu">
-          <summary class="more-toggle" title="更多操作" aria-label="更多操作">
+          <summary class="more-toggle" title="更多菜单" aria-label="更多操作">
             <svg aria-hidden="true"><use href="#ic-more"></use></svg>
           </summary>
           <div class="more-panel">
@@ -111,29 +111,29 @@
     <div class="ribbon-strip" role="toolbar" aria-label="顶部工具栏">
       <div class="ribbon-group" role="group" aria-label="编辑">
         <div class="rb-controls">
-          <button type="button" class="rb-btn rb-primary" id="confirmButton" title="确认字符（Enter）">
+          <button type="button" class="rb-btn rb-primary" id="confirmButton" title="确认（Enter）">
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-check"></use></svg></span>
             <span class="rb-label">确认</span>
           </button>
-          <button type="button" class="rb-btn" id="undoStrokeButton" title="撤销一笔（Z / Backspace）">
+          <button type="button" class="rb-btn" id="undoStrokeButton" title="撤销笔画（Z / Backspace）">
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-undo"></use></svg></span>
             <span class="rb-label">撤销一笔</span>
           </button>
-          <button type="button" class="rb-btn" id="clearStrokesButton" title="重写当前字（清空当前笔迹）">
+          <button type="button" class="rb-btn" id="clearStrokesButton" title="清空当前笔迹">
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-trash"></use></svg></span>
             <span class="rb-label">重写</span>
           </button>
 
-          <button type="button" class="rb-btn" id="rerecordSelectionButton" title="先在录入区滑动选择文字，再点这里重录；选中已录入字时会先清除旧字形">
+          <button type="button" class="rb-btn" id="rerecordSelectionButton" title="重新录入选区（先清除已存字形）">
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-selection"></use></svg></span>
             <span class="rb-label">重录选区</span>
             <span class="rb-badge" id="selectionCount" hidden></span>
           </button>
-          <button type="button" class="rb-btn rb-danger" id="resetAllButton" title="清除全部已录入字形，从头重录全文（底稿保留）">
+          <button type="button" class="rb-btn rb-danger" id="resetAllButton" title="清空全部字形并重录全文（保留底稿）">
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-reset-all"></use></svg></span>
             <span class="rb-label">重录全文</span>
           </button>
-          <button type="button" class="rb-btn" id="startNextButton" title="跳到下一个未录入的字符">
+          <button type="button" class="rb-btn" id="startNextButton" title="定位到下一个未录入字符">
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-next"></use></svg></span>
             <span class="rb-label">下一个</span>
           </button>
@@ -144,18 +144,18 @@
       <div class="ribbon-group" role="group" aria-label="移动与自动对齐">
         <div class="rb-controls">
           <div class="rb-icon-grid" role="group" aria-label="上下左右移动与缩放">
-            <button type="button" class="rb-icon-btn" id="moveUpButton" title="上移 20" aria-label="上移"><svg class="rb-svg" aria-hidden="true"><use href="#ic-arrow-up"></use></svg></button>
-            <button type="button" class="rb-icon-btn" id="moveDownButton" title="下移 20" aria-label="下移"><svg class="rb-svg" aria-hidden="true"><use href="#ic-arrow-down"></use></svg></button>
-            <button type="button" class="rb-icon-btn" id="moveLeftButton" title="左移 20" aria-label="左移"><svg class="rb-svg" aria-hidden="true"><use href="#ic-arrow-left"></use></svg></button>
-            <button type="button" class="rb-icon-btn" id="moveRightButton" title="右移 20" aria-label="右移"><svg class="rb-svg" aria-hidden="true"><use href="#ic-arrow-right"></use></svg></button>
+            <button type="button" class="rb-icon-btn" id="moveUpButton" title="上移 20 单位" aria-label="上移"><svg class="rb-svg" aria-hidden="true"><use href="#ic-arrow-up"></use></svg></button>
+            <button type="button" class="rb-icon-btn" id="moveDownButton" title="下移 20 单位" aria-label="下移"><svg class="rb-svg" aria-hidden="true"><use href="#ic-arrow-down"></use></svg></button>
+            <button type="button" class="rb-icon-btn" id="moveLeftButton" title="左移 20 单位" aria-label="左移"><svg class="rb-svg" aria-hidden="true"><use href="#ic-arrow-left"></use></svg></button>
+            <button type="button" class="rb-icon-btn" id="moveRightButton" title="右移 20 单位" aria-label="右移"><svg class="rb-svg" aria-hidden="true"><use href="#ic-arrow-right"></use></svg></button>
             <button type="button" class="rb-icon-btn" id="scaleDownButton" title="缩小 5%" aria-label="缩小"><svg class="rb-svg" aria-hidden="true"><use href="#ic-zoom-out"></use></svg></button>
             <button type="button" class="rb-icon-btn" id="scaleUpButton" title="放大 5%" aria-label="放大"><svg class="rb-svg" aria-hidden="true"><use href="#ic-zoom-in"></use></svg></button>
           </div>
-          <button type="button" class="rb-btn rb-align-btn" id="alignCurrentButton" title="自动对齐当前汉字：按墨迹居中并统一字距，保持字形大小">
+          <button type="button" class="rb-btn rb-align-btn" id="alignCurrentButton" title="自动对齐当前字形">
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-align-current"></use></svg></span>
             <span class="rb-label">对齐当前字</span>
           </button>
-          <button type="button" class="rb-btn rb-align-btn" id="alignAllButton" title="按同样的规则自动对齐全部已录入的汉字">
+          <button type="button" class="rb-btn rb-align-btn" id="alignAllButton" title="自动对齐全部已录入字形">
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-align-all"></use></svg></span>
             <span class="rb-label">全文对齐</span>
           </button>
@@ -167,10 +167,10 @@
         <div class="rb-controls rb-tools-row">
           <div class="rb-tools-left">
             <div class="rb-tool-row">
-              <button type="button" class="rb-icon-btn" id="fontSizeSmallerButton" title="字号缩小" aria-label="字号缩小"><svg class="rb-svg" aria-hidden="true"><use href="#ic-text-smaller"></use></svg></button>
-              <button type="button" class="rb-icon-btn" id="fontSizeBiggerButton" title="字号放大" aria-label="字号放大"><svg class="rb-svg" aria-hidden="true"><use href="#ic-text-bigger"></use></svg></button>
+              <button type="button" class="rb-icon-btn" id="fontSizeSmallerButton" title="缩小字号" aria-label="字号缩小"><svg class="rb-svg" aria-hidden="true"><use href="#ic-text-smaller"></use></svg></button>
+              <button type="button" class="rb-icon-btn" id="fontSizeBiggerButton" title="放大字号" aria-label="字号放大"><svg class="rb-svg" aria-hidden="true"><use href="#ic-text-bigger"></use></svg></button>
               <details class="rb-dropdown" id="fontSizeDropdown">
-                <summary class="rb-dropdown-toggle" title="展开预览字号滑块">
+                <summary class="rb-dropdown-toggle" title="设置预览字号">
                   <span class="rb-dd-label">字号</span>
                   <output class="rb-dd-value" id="previewFontSizeValue" for="previewFontSizeInput">60px</output>
                   <svg class="rb-chevron" aria-hidden="true"><use href="#ic-chevron-down"></use></svg>
@@ -182,10 +182,10 @@
               </details>
             </div>
             <div class="rb-tool-row">
-              <button type="button" class="rb-icon-btn" id="strokeThinnerButton" title="笔画变细" aria-label="笔画变细"><svg class="rb-svg" aria-hidden="true"><use href="#ic-stroke-thin"></use></svg></button>
-              <button type="button" class="rb-icon-btn" id="strokeThickerButton" title="笔画变粗" aria-label="笔画变粗"><svg class="rb-svg" aria-hidden="true"><use href="#ic-stroke-thick"></use></svg></button>
+              <button type="button" class="rb-icon-btn" id="strokeThinnerButton" title="减细笔画" aria-label="笔画变细"><svg class="rb-svg" aria-hidden="true"><use href="#ic-stroke-thin"></use></svg></button>
+              <button type="button" class="rb-icon-btn" id="strokeThickerButton" title="加粗笔画" aria-label="笔画变粗"><svg class="rb-svg" aria-hidden="true"><use href="#ic-stroke-thick"></use></svg></button>
               <details class="rb-dropdown" id="strokeWidthDropdown">
-                <summary class="rb-dropdown-toggle" title="展开笔画粗细滑块">
+                <summary class="rb-dropdown-toggle" title="设置笔画粗细">
                   <span class="rb-dd-label">粗细</span>
                   <output class="rb-dd-value" id="strokeWidthValue" for="strokeWidthInput">80</output>
                   <svg class="rb-chevron" aria-hidden="true"><use href="#ic-chevron-down"></use></svg>
@@ -199,7 +199,7 @@
           </div>
           <div class="rb-tool-unit">
             <details class="rb-dropdown rb-smooth-dropdown" id="smoothStrengthDropdown">
-              <summary class="rb-dropdown-toggle rb-smooth-toggle" title="打开防抖设置" aria-label="防抖设置">
+              <summary class="rb-dropdown-toggle rb-smooth-toggle" title="防抖设置" aria-label="防抖设置">
                 <span class="rb-smooth-top">
                   <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-smooth"></use></svg></span>
                   <svg class="rb-chevron rb-smooth-arrow" aria-hidden="true"><use href="#ic-chevron-down"></use></svg>
@@ -218,14 +218,14 @@
             <div class="rb-tool-caption">防抖</div>
           </div>
           <div class="rb-tool-unit">
-            <label class="rb-toggle" for="penOnlyInput" title="仅 Apple Pencil（忽略手指）" aria-label="仅用笔">
+            <label class="rb-toggle" for="penOnlyInput" title="仅使用笔输入" aria-label="仅用笔">
               <input type="checkbox" id="penOnlyInput" checked>
               <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-pen"></use></svg></span>
             </label>
             <div class="rb-tool-caption">仅用笔</div>
           </div>
           <div class="rb-tool-unit">
-            <button type="button" class="rb-btn rb-diag-btn" id="diagnosticsToggle" aria-expanded="false" aria-controls="diagPanel" title="查看笔的指针类型、压力和采样率" aria-label="输入诊断">
+            <button type="button" class="rb-btn rb-diag-btn" id="diagnosticsToggle" aria-expanded="false" aria-controls="diagPanel" title="查看输入诊断数据" aria-label="输入诊断">
               <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-diag"></use></svg></span>
             </button>
             <div class="rb-tool-caption">诊断</div>
@@ -235,19 +235,19 @@
       <span class="ribbon-divider" aria-hidden="true"></span>
       <div class="ribbon-group" role="group" aria-label="文件">
         <div class="rb-controls">
-          <button type="button" class="rb-btn" id="openTextButton" title="打开文稿：选择预设文段、重新选择文件，或编辑当前文段">
+          <button type="button" class="rb-btn" id="openTextButton" title="打开文稿">
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-doc"></use></svg></span>
             <span class="rb-label">打开文稿</span>
           </button>
-          <button type="button" class="rb-btn" id="openFontButton" title="打开底稿字体 TTF，继续在已有字形上录入">
+          <button type="button" class="rb-btn" id="openFontButton" title="打开底稿字体">
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-font"></use></svg></span>
             <span class="rb-label">打开 TTF</span>
           </button>
-          <button type="button" class="rb-btn rb-primary" id="exportButton" title="保存字体（导出 TTF）">
+          <button type="button" class="rb-btn rb-primary" id="exportButton" title="保存字体（TTF）">
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-export"></use></svg></span>
             <span class="rb-label">保存</span>
           </button>
-          <button type="button" class="rb-btn" id="helpButtonFile" title="查看 Windows 与 macOS 字体安装教程">
+          <button type="button" class="rb-btn" id="helpButtonFile" title="字体安装说明（Windows / macOS）">
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-help"></use></svg></span>
             <span class="rb-label">安装教程</span>
           </button>
@@ -272,49 +272,39 @@
   </header>
 
   <main class="workspace">
-    <section class="panel editor-panel" aria-labelledby="paragraphHeading">
-      <div class="editor-head">
-        <div>
-          <p class="eyebrow">录入区</p>
-          <h1 id="paragraphHeading">字形录入</h1>
-        </div>
-        <span class="editor-tip">横向滑动选择需重录的字符</span>
-      </div>
-
+    <section class="panel editor-panel" aria-label="字形录入">
       <div class="preview-label">
-        <span>文段预览</span>
         <span class="preview-label-right">
           <span class="selection-hint" id="selectionHint" hidden></span>
-          <span class="preview-legend"><i class="legend-recorded"></i>已录入 <i class="legend-missing"></i>待录入</span>
         </span>
       </div>
       <div class="float-toolbar" id="floatToolbar" role="toolbar" aria-label="书写快捷工具">
-        <button type="button" class="ft-btn ft-primary ft-large" id="ftConfirm" title="确认字符（Enter）" aria-label="确认字符">
+        <button type="button" class="ft-btn ft-primary ft-large" id="ftConfirm" title="确认（Enter）" aria-label="确认字符">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>
         </button>
-        <button type="button" class="ft-btn" id="ftUndo" title="撤销一笔（Z / Backspace）" aria-label="撤销一笔">
+        <button type="button" class="ft-btn" id="ftUndo" title="撤销笔画（Z / Backspace）" aria-label="撤销一笔">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-4"/></svg>
         </button>
-        <button type="button" class="ft-btn" id="ftRewrite" title="重写单字（清空当前笔迹）" aria-label="重写单字">
+        <button type="button" class="ft-btn" id="ftRewrite" title="清空当前笔迹" aria-label="重写单字">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-trash"></use></svg>
         </button>
         <span class="ft-sep" aria-hidden="true"></span>
-        <button type="button" class="ft-btn" id="ftUp" title="上移" aria-label="上移">
+        <button type="button" class="ft-btn" id="ftUp" title="上移 20 单位" aria-label="上移">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
         </button>
-        <button type="button" class="ft-btn" id="ftDown" title="下移" aria-label="下移">
+        <button type="button" class="ft-btn" id="ftDown" title="下移 20 单位" aria-label="下移">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12l7 7 7-7"/></svg>
         </button>
-        <button type="button" class="ft-btn" id="ftLeft" title="左移" aria-label="左移">
+        <button type="button" class="ft-btn" id="ftLeft" title="左移 20 单位" aria-label="左移">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="M12 5l-7 7 7 7"/></svg>
         </button>
-        <button type="button" class="ft-btn" id="ftRight" title="右移" aria-label="右移">
+        <button type="button" class="ft-btn" id="ftRight" title="右移 20 单位" aria-label="右移">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
         </button>
-        <button type="button" class="ft-btn" id="ftBigger" title="放大" aria-label="放大">
+        <button type="button" class="ft-btn" id="ftBigger" title="放大 5%" aria-label="放大">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>
         </button>
-        <button type="button" class="ft-btn" id="ftSmaller" title="缩小" aria-label="缩小">
+        <button type="button" class="ft-btn" id="ftSmaller" title="缩小 5%" aria-label="缩小">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/><path d="M8 11h6"/></svg>
         </button>
       </div>
@@ -322,10 +312,8 @@
         <div id="paragraphPreviewText" class="preview-text"></div>
         <div class="baseline-rule" id="baselineRule" aria-hidden="true"></div>
         <canvas id="writingCanvas" class="writing-canvas" aria-label="在预览中的方框内书写"></canvas>
-        <div class="canvas-badge" id="lastPointerBadge">等待书写</div>
+        <div class="canvas-badge" id="lastPointerBadge"></div>
       </div>
-
-      <p class="writing-hint" id="writingHint">在框内书写；横向滑动选择需重录的字符。请先落笔，再放置手掌。</p>
 
       <div class="panel-footer">
         <span id="statusLine" class="status-line" role="status"></span>
@@ -350,7 +338,6 @@
           <canvas id="correctionCanvas" class="correction-canvas"></canvas>
         </div>
         <div id="correctionStats" class="correction-stats">
-          <div class="empty">选择字符并书写后显示字形参数。</div>
         </div>
       </section>
 
