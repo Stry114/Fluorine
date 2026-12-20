@@ -10,30 +10,30 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Fluorine">
-  <link rel="manifest" href="manifest.webmanifest?v=59">
+  <link rel="manifest" href="manifest.webmanifest?v=61">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <title>Fluorine Web · 用手写生成字体</title>
-  <link rel="stylesheet" href="styles.css?v=59">
+  <link rel="stylesheet" href="styles.css?v=61">
   <!--
     关键脚本提前用 defer 下载执行：页面可以先画出遮罩和“正在载入”提示，
     不再等全部脚本（含 pdf.js 等大文件）就绪后才显示引导，慢网下也不会露出可操作的后台。
   -->
-  <script defer src="src/models.js?v=59"></script>
-  <script defer src="src/charset.js?v=59"></script>
-  <script defer src="src/presets.js?v=59"></script>
-  <script defer src="src/geometry.js?v=59"></script>
-  <script defer src="src/normalizer.js?v=59"></script>
-  <script defer src="src/font-builder.js?v=59"></script>
-  <script defer src="vendor/pdf.min.js?v=59"></script>
-  <script defer src="vendor/pdf.worker.min.js?v=59"></script>
-  <script defer src="src/docx.js?v=59"></script>
-  <script defer src="vendor/opentype.min.js?v=59"></script>
-  <script defer src="src/imported-font.js?v=59"></script>
-  <script defer src="src/notebook.js?v=59"></script>
-  <script defer src="src/alignment.js?v=59"></script>
-  <script defer src="src/store.js?v=59"></script>
-  <script defer src="src/app.js?v=59"></script>
+  <script defer src="src/models.js?v=61"></script>
+  <script defer src="src/charset.js?v=61"></script>
+  <script defer src="src/presets.js?v=61"></script>
+  <script defer src="src/geometry.js?v=61"></script>
+  <script defer src="src/normalizer.js?v=61"></script>
+  <script defer src="src/font-builder.js?v=61"></script>
+  <script defer src="vendor/pdf.min.js?v=61"></script>
+  <script defer src="vendor/pdf.worker.min.js?v=61"></script>
+  <script defer src="src/docx.js?v=61"></script>
+  <script defer src="vendor/opentype.min.js?v=61"></script>
+  <script defer src="src/imported-font.js?v=61"></script>
+  <script defer src="src/notebook.js?v=61"></script>
+  <script defer src="src/alignment.js?v=61"></script>
+  <script defer src="src/store.js?v=61"></script>
+  <script defer src="src/app.js?v=61"></script>
 </head>
 <body class="onboarding-open">
   <!-- 引导完成前整块后台界面都是 inert：点击、键盘焦点、读屏和快捷键都不能操作它。 -->
@@ -61,6 +61,7 @@
     <symbol id="ic-font" viewBox="0 0 24 24"><path d="M7 3.5h6.5L18 8v12.5H7z"/><path d="M13.5 3.5V8H18"/><path d="M9.7 18.2l2.3-6.2 2.3 6.2M10.5 16.2h3"/></symbol>
     <symbol id="ic-export" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 11L12 15.5 16.5 11"/><path d="M5 19.5h14"/></symbol>
     <symbol id="ic-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 4.1 1.9c-.9.6-1.7 1-1.7 2.2"/><path d="M12 16.8h.01"/></symbol>
+    <symbol id="ic-meta" viewBox="0 0 24 24"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="8" cy="17" r="2"/></symbol>
     <symbol id="ic-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" style="fill:currentColor;stroke:none"/><circle cx="12" cy="12" r="1.4" style="fill:currentColor;stroke:none"/><circle cx="19" cy="12" r="1.4" style="fill:currentColor;stroke:none"/></symbol>
     <symbol id="ic-backup" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 11L12 15.5 16.5 11"/><path d="M5 19.5h14"/></symbol>
     <symbol id="ic-restore" viewBox="0 0 24 24"><path d="M12 15V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M5 19.5h14"/></symbol>
@@ -243,6 +244,10 @@
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-font"></use></svg></span>
             <span class="rb-label">打开 TTF</span>
           </button>
+          <button type="button" class="rb-btn" id="openMetadataButton" title="编辑字体元数据">
+            <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-meta"></use></svg></span>
+            <span class="rb-label">元数据</span>
+          </button>
           <button type="button" class="rb-btn rb-primary" id="exportButton" title="保存字体（TTF）">
             <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-export"></use></svg></span>
             <span class="rb-label">保存</span>
@@ -348,6 +353,26 @@
         </div>
         <div id="queueChips" class="queue-chips"></div>
       </section>
+
+      <section class="panel side-card font-info-card" aria-labelledby="fontInfoHeading">
+        <div class="font-info-head">
+          <h2 id="fontInfoHeading">字体信息</h2>
+          <span class="font-info-format">TTF</span>
+        </div>
+        <dl class="font-info-meta">
+          <div><dt>字体名称</dt><dd id="fontInfoFamily">Fluorine Hand</dd></div>
+          <div><dt>中文名称</dt><dd id="fontInfoCjkFamily">氟手写</dd></div>
+          <div><dt>版本</dt><dd id="fontInfoVersion">1.000</dd></div>
+          <div><dt>设计者</dt><dd id="fontInfoDesigner">—</dd></div>
+          <div><dt>版权</dt><dd id="fontInfoCopyright">—</dd></div>
+        </dl>
+        <dl class="font-info-counts">
+          <div><dt>字符总数</dt><dd id="fontInfoCharacterCount">0</dd></div>
+          <div><dt>自录字形</dt><dd id="fontInfoOwnCount">0</dd></div>
+          <div><dt>底稿补字</dt><dd id="fontInfoBaseCount">0</dd></div>
+          <div><dt>待录入</dt><dd id="fontInfoMissingCount">0</dd></div>
+        </dl>
+      </section>
     </aside>
   </main>
 
@@ -452,6 +477,44 @@
       <p class="help-note">安装完成后，如字体未出现，请刷新本页或重新打开应用。</p>
       <div class="doc-actions">
         <button type="button" class="doc-done" id="helpDoneButton">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="doc-dialog metadata-dialog" id="metadataDialog" hidden>
+    <div class="doc-card metadata-card" id="metadataDialogCard" role="dialog" aria-modal="true" aria-labelledby="metadataDialogTitle" tabindex="-1">
+      <div class="doc-head">
+        <div>
+          <p class="eyebrow">文件</p>
+          <h2 id="metadataDialogTitle">编辑元数据</h2>
+        </div>
+        <button type="button" class="dialog-close" id="metadataCloseButton" aria-label="关闭">✕</button>
+      </div>
+      <section class="doc-section">
+        <h3>可编辑</h3>
+        <div class="metadata-form">
+          <label class="metadata-field" for="metadataFamilyInput"><span>字体名称</span><input type="text" class="metadata-input" id="metadataFamilyInput" maxlength="64" autocomplete="off" spellcheck="false"></label>
+          <label class="metadata-field" for="metadataCjkFamilyInput"><span>中文名称</span><input type="text" class="metadata-input" id="metadataCjkFamilyInput" maxlength="64" autocomplete="off" spellcheck="false"></label>
+          <label class="metadata-field" for="metadataVersionInput"><span>版本</span><input type="text" class="metadata-input" id="metadataVersionInput" maxlength="24" autocomplete="off" spellcheck="false" placeholder="1.000"></label>
+          <label class="metadata-field" for="metadataDesignerInput"><span>设计者</span><input type="text" class="metadata-input" id="metadataDesignerInput" maxlength="80" autocomplete="off" spellcheck="false"></label>
+          <label class="metadata-field metadata-field-wide" for="metadataCopyrightInput"><span>版权</span><input type="text" class="metadata-input" id="metadataCopyrightInput" maxlength="160" autocomplete="off" spellcheck="false"></label>
+        </div>
+      </section>
+      <section class="doc-section">
+        <h3>只读参数</h3>
+        <dl class="metadata-readonly">
+          <div><dt>样式</dt><dd>Regular</dd></div>
+          <div><dt>字重</dt><dd>400</dd></div>
+          <div><dt>Units per em</dt><dd>1000</dd></div>
+          <div><dt>Ascender</dt><dd>900</dd></div>
+          <div><dt>Descender</dt><dd>-150</dd></div>
+          <div><dt>字体格式</dt><dd>TrueType (.ttf)</dd></div>
+          <div><dt>字符总数</dt><dd id="metadataCharacterCount">0</dd></div>
+        </dl>
+      </section>
+      <div class="doc-actions">
+        <button type="button" class="doc-cancel" id="metadataCancelButton">取消</button>
+        <button type="button" class="doc-done" id="metadataSaveButton">保存</button>
       </div>
     </div>
   </div>

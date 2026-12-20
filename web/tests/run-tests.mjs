@@ -117,6 +117,21 @@ const weirdFont = Fluorine.TrueTypeFontBuilder.makeFontData({
 });
 require(weirdFont.characters.includes('我') && !weirdFont.characters.includes('X'),
   'font builder uses the glyph map key as the authoritative character');
+
+// Optional simple metadata is written to the TTF name table without changing defaults.
+const metadataFont = Fluorine.TrueTypeFontBuilder.makeFontData({
+  document: { version: 1, glyphs },
+  familyName: 'Metadata Test',
+  cjkFamily: '元数据测试',
+  version: '2.100',
+  designer: 'Fluorine Designer',
+  copyright: 'Copyright 2026 Fluorine',
+  now: new Date(0),
+});
+const metadataNameText = new TextDecoder('utf-16be').decode(metadataFont.data);
+for (const value of ['Metadata Test', '元数据测试', 'Version 2.100', 'Fluorine Designer', 'Copyright 2026 Fluorine']) {
+  require(metadataNameText.includes(value), `font metadata name record: ${value}`);
+}
 require(Array.isArray(font.characters) && font.characters.includes('我'),
   'font builder reports covered characters for export auditing');
 
@@ -307,6 +322,15 @@ require(compacted.glyphs.a.strokes[0].points[0].length === 3 && compacted.glyphs
 const expanded = store.expand(JSON.parse(JSON.stringify(compacted)));
 require(expanded.version === 3 && Math.abs(expanded.glyphs.a.strokes[0].points[0].x - 100) < 0.5, 'store expand restores coordinates');
 require(Math.abs(expanded.glyphs.a.strokes[0].points[0].pressure - 0.57) < 0.002, 'store expand restores pressure');
+const metadataState = Object.assign({}, storeState, { fontMetadata: {
+  familyName: 'Store Font', cjkFamily: '存储字体', version: '2.100', designer: 'Tester', copyright: 'Test',
+} });
+const metadataCompact = store.compact(metadataState);
+require(metadataCompact.fontMetadata.familyName === 'Store Font' &&
+  metadataCompact.fontMetadata.version === '2.100', 'store compact keeps font metadata');
+const metadataExpanded = store.expand(JSON.parse(JSON.stringify(metadataCompact)));
+require(metadataExpanded.fontMetadata.cjkFamily === '存储字体' &&
+  metadataExpanded.fontMetadata.copyright === 'Test', 'store expand keeps font metadata');
 const legacyRoundtrip = store.expand(JSON.parse(JSON.stringify(storeState)));
 require(legacyRoundtrip.glyphs.a.strokes[0].points[0].time === 123, 'store expand passes legacy objects through');
 
@@ -321,7 +345,8 @@ for (const id of ['confirmButton', 'alignCurrentButton', 'alignAllButton',
   'fontSizeDropdown', 'strokeWidthDropdown', 'smoothStrengthDropdown',
   'docDialog', 'docChooseFileButton', 'rerecordSelectionButton', 'floatToolbar',
   'correctionCanvas', 'queueChips', 'helpDialog', 'helpButtonTop', 'helpButtonFile',
-  'saveButtonTop']) {
+  'saveButtonTop', 'openMetadataButton', 'metadataDialog', 'metadataFamilyInput',
+  'fontInfoFamily', 'fontInfoCharacterCount']) {
   require(indexHtml.includes(`id="${id}"`), `UI control is present: #${id}`);
 }
 require(!indexHtml.includes('id="presetSelect"'), 'old right-side preset select was removed');

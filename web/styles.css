@@ -4565,3 +4565,233 @@ body {
 .canvas-badge:empty {
   display: none;
 }
+
+/* Font information card in the sidebar */
+.font-info-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.font-info-head h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+.font-info-format {
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.font-info-meta,
+.font-info-counts {
+  margin: 0;
+}
+
+.font-info-meta div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--ui-line);
+}
+
+.font-info-meta div:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.font-info-meta dt,
+.font-info-counts dt {
+  color: var(--ui-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.font-info-meta dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.font-info-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-line);
+}
+
+.font-info-counts div {
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: var(--ui-control);
+}
+
+.font-info-counts dt {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.font-info-counts dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Metadata edit dialog */
+.metadata-dialog {
+  z-index: 83;
+}
+
+.metadata-card {
+  width: min(680px, 100%);
+}
+
+.metadata-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.metadata-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.metadata-field-wide {
+  grid-column: 1 / -1;
+}
+
+.metadata-field > span {
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.metadata-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  outline: none;
+  background: var(--ui-field);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 13px;
+  box-shadow: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.metadata-input::placeholder {
+  color: #9297a4;
+}
+
+.metadata-input:hover {
+  border-color: #c6cae8;
+  background: #f2f4f8;
+}
+
+.metadata-input:focus {
+  border-color: var(--ui-focus);
+  background: #fbfbfe;
+  box-shadow: none;
+}
+
+.metadata-readonly {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 22px;
+  margin: 0;
+}
+
+.metadata-readonly div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--ui-line);
+}
+
+.metadata-readonly div:nth-child(-n+2) {
+  border-top: 0;
+}
+
+.metadata-readonly dt {
+  flex: 0 0 auto;
+  color: var(--ui-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.metadata-readonly dd {
+  margin: 0;
+  color: var(--ui-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.doc-cancel {
+  min-height: 40px;
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.doc-cancel:hover {
+  background: transparent;
+  color: var(--accent-strong);
+}
+
+.doc-cancel:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.sidebar .font-info-card {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 560px) {
+  .metadata-form,
+  .metadata-readonly {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metadata-readonly div:nth-child(2) {
+    border-top: 1px solid var(--ui-line);
+  }
+
+  .metadata-field-wide {
+    grid-column: auto;
+  }
+}

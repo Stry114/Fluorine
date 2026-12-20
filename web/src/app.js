@@ -6,9 +6,41 @@
   const DEFAULT_STROKE_WIDTH = 80;
   const DEFAULT_PREVIEW_FONT_SIZE = 60;
   const DEFAULT_SMOOTH_STRENGTH = 50;
+  const DEFAULT_FONT_METADATA = Object.freeze({
+    familyName: 'Fluorine Hand',
+    cjkFamily: '氟手写',
+    version: '1.000',
+    designer: '',
+    copyright: '',
+  });
   const EXPORT_SAMPLE_EN = 'The quick brown fox jumps over the lazy dog.';
   const EXPORT_SAMPLE_ZH = '生活就像海洋，只有意志坚定的人才能到达彼岸。';
   const TRACKPAD_SIZE = { width: 1, height: 1 };
+
+  function defaultFontMetadata() {
+    return Object.assign({}, DEFAULT_FONT_METADATA);
+  }
+
+  function cleanFontMetadataText(value, maxLength) {
+    return typeof value === 'string'
+      ? value.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLength)
+      : '';
+  }
+
+  function normalizeFontMetadata(value) {
+    const source = value && typeof value === 'object' ? value : {};
+    const familyName = cleanFontMetadataText(source.familyName, 64) || DEFAULT_FONT_METADATA.familyName;
+    const cjkFamily = cleanFontMetadataText(source.cjkFamily, 64) || DEFAULT_FONT_METADATA.cjkFamily;
+    let version = cleanFontMetadataText(source.version, 24) || DEFAULT_FONT_METADATA.version;
+    if (!/^\d+(?:\.\d+){0,2}$/.test(version)) version = DEFAULT_FONT_METADATA.version;
+    return {
+      familyName: familyName,
+      cjkFamily: cjkFamily,
+      version: version,
+      designer: cleanFontMetadataText(source.designer, 80),
+      copyright: cleanFontMetadataText(source.copyright, 160),
+    };
+  }
 
   const els = {
     appShell: document.getElementById('appShell'),
@@ -37,6 +69,27 @@
     helpDialogCard: document.getElementById('helpDialogCard'),
     helpCloseButton: document.getElementById('helpCloseButton'),
     helpDoneButton: document.getElementById('helpDoneButton'),
+    openMetadataButton: document.getElementById('openMetadataButton'),
+    metadataDialog: document.getElementById('metadataDialog'),
+    metadataDialogCard: document.getElementById('metadataDialogCard'),
+    metadataCloseButton: document.getElementById('metadataCloseButton'),
+    metadataCancelButton: document.getElementById('metadataCancelButton'),
+    metadataSaveButton: document.getElementById('metadataSaveButton'),
+    metadataFamilyInput: document.getElementById('metadataFamilyInput'),
+    metadataCjkFamilyInput: document.getElementById('metadataCjkFamilyInput'),
+    metadataVersionInput: document.getElementById('metadataVersionInput'),
+    metadataDesignerInput: document.getElementById('metadataDesignerInput'),
+    metadataCopyrightInput: document.getElementById('metadataCopyrightInput'),
+    metadataCharacterCount: document.getElementById('metadataCharacterCount'),
+    fontInfoFamily: document.getElementById('fontInfoFamily'),
+    fontInfoCjkFamily: document.getElementById('fontInfoCjkFamily'),
+    fontInfoVersion: document.getElementById('fontInfoVersion'),
+    fontInfoDesigner: document.getElementById('fontInfoDesigner'),
+    fontInfoCopyright: document.getElementById('fontInfoCopyright'),
+    fontInfoCharacterCount: document.getElementById('fontInfoCharacterCount'),
+    fontInfoOwnCount: document.getElementById('fontInfoOwnCount'),
+    fontInfoBaseCount: document.getElementById('fontInfoBaseCount'),
+    fontInfoMissingCount: document.getElementById('fontInfoMissingCount'),
     exportPage: document.getElementById('exportPage'),
     exportClose: document.getElementById('exportClose'),
     exportConfirmButton: document.getElementById('exportConfirmButton'),
@@ -161,6 +214,7 @@
       canvasScale: 0.5,
       previewFontSize: DEFAULT_PREVIEW_FONT_SIZE,
       importedAdjust: {},
+      fontMetadata: defaultFontMetadata(),
     };
   }
 
@@ -243,6 +297,7 @@
       const loaded = defaultState();
       if (typeof parsed.paragraphText === 'string') loaded.paragraphText = parsed.paragraphText;
       if (typeof parsed.paragraphName === 'string') loaded.paragraphName = parsed.paragraphName;
+      loaded.fontMetadata = normalizeFontMetadata(parsed.fontMetadata);
       if (parsed.glyphs && typeof parsed.glyphs === 'object') {
         for (const key of Object.keys(parsed.glyphs)) {
           const record = parsed.glyphs[key];
@@ -335,6 +390,7 @@
   let suppressNextPreviewClick = false;
   let docDialogShowsDefault = false;
   let helpDialogReturnFocus = null;
+  let metadataDialogReturnFocus = null;
 
   let normalizeTimer = null;
   let previewTimer = null;
@@ -1122,6 +1178,7 @@
     els.removeFontButton.hidden = !importedFont;
     els.exportButton.disabled = !hasAnyGlyph();
     els.shareButton.hidden = !lastExportFile;
+    renderFontInfo();
   }
 
   function updateButtons() {
@@ -1570,16 +1627,20 @@
       return;
     }
     refreshNormalized();
+    const metadata = normalizeFontMetadata(state.fontMetadata);
     let font;
     try {
       font = F.TrueTypeFontBuilder.makeFontData({
         document: { version: 1, glyphs: state.glyphs },
         importedGlyphs: buildExportImportedGlyphs(),
         normalizedGlyphs: normalizedGlyphs,
-        familyName: 'Fluorine Hand',
+        familyName: metadata.familyName,
         // CJK naming: zh-CN (2052) name records so Word lists the font under
         // 中文 (简体) and applies it to Chinese text.
-        cjkFamily: '氟手写',
+        cjkFamily: metadata.cjkFamily,
+        version: metadata.version,
+        designer: metadata.designer,
+        copyright: metadata.copyright,
         now: new Date(),
       });
     } catch (error) {
@@ -2523,9 +2584,11 @@
     const strip = document.querySelector('.ribbon-strip');
     if (!strip || !ribbonGroupEls.length) return;
     ribbonLastWidth = strip.clientWidth;
+    strip.style.minHeight = '';
     strip.classList.add('is-measuring');
     for (const group of ribbonGroupEls) group.classList.remove('is-ribbon-hidden');
     for (const divider of ribbonDividerEls) divider.classList.remove('is-ribbon-hidden');
+    const fullStripHeight = strip.getBoundingClientRect().height;
     const stripStyle = getComputedStyle(strip);
     const available = strip.clientWidth
       - (parseFloat(stripStyle.paddingLeft) || 0)
@@ -2548,6 +2611,7 @@
       total -= groupWidths[i];
       if (i > 0) total -= dividerWidths[i - 1] || 0;
     }
+    strip.style.minHeight = Math.ceil(fullStripHeight) + 'px';
     strip.classList.remove('is-measuring');
     ribbonCollapsedIndexes = collapsed;
     if (!collapsed.size) ribbonActiveIndex = 0;
@@ -2659,6 +2723,112 @@
     }
   }
 
+  function fontCharacterStats() {
+    const ownSet = new Set(Object.keys(state.glyphs));
+    const baseChars = importedFont ? importedFont.supportedBMPCharacters() : [];
+    let baseOnly = 0;
+    const all = new Set(ownSet);
+    for (const character of baseChars) {
+      all.add(character);
+      if (!ownSet.has(character)) baseOnly += 1;
+    }
+    return {
+      own: ownSet.size,
+      baseOnly: baseOnly,
+      total: all.size,
+      missing: missingCharacters().length,
+    };
+  }
+
+  function renderFontInfo() {
+    const metadata = normalizeFontMetadata(state.fontMetadata);
+    if (els.fontInfoFamily) els.fontInfoFamily.textContent = metadata.familyName;
+    if (els.fontInfoCjkFamily) els.fontInfoCjkFamily.textContent = metadata.cjkFamily;
+    if (els.fontInfoVersion) els.fontInfoVersion.textContent = metadata.version;
+    if (els.fontInfoDesigner) els.fontInfoDesigner.textContent = metadata.designer || '—';
+    if (els.fontInfoCopyright) els.fontInfoCopyright.textContent = metadata.copyright || '—';
+    const stats = fontCharacterStats();
+    if (els.fontInfoCharacterCount) els.fontInfoCharacterCount.textContent = String(stats.total);
+    if (els.fontInfoOwnCount) els.fontInfoOwnCount.textContent = String(stats.own);
+    if (els.fontInfoBaseCount) els.fontInfoBaseCount.textContent = String(stats.baseOnly);
+    if (els.fontInfoMissingCount) els.fontInfoMissingCount.textContent = String(stats.missing);
+    if (els.metadataCharacterCount) els.metadataCharacterCount.textContent = String(stats.total);
+  }
+
+  function fillMetadataDialog() {
+    const metadata = normalizeFontMetadata(state.fontMetadata);
+    els.metadataFamilyInput.value = metadata.familyName;
+    els.metadataCjkFamilyInput.value = metadata.cjkFamily;
+    els.metadataVersionInput.value = metadata.version;
+    els.metadataDesignerInput.value = metadata.designer;
+    els.metadataCopyrightInput.value = metadata.copyright;
+    const stats = fontCharacterStats();
+    els.metadataCharacterCount.textContent = String(stats.total);
+  }
+
+  function openMetadataDialog(returnFocus) {
+    if (!els.metadataDialog.hidden) return;
+    metadataDialogReturnFocus = returnFocus || null;
+    fillMetadataDialog();
+    els.metadataDialog.hidden = false;
+    setAppLocked(true);
+    els.metadataDialog.scrollTop = 0;
+    try {
+      els.metadataFamilyInput.focus({ preventScroll: true });
+      els.metadataFamilyInput.select();
+    } catch (error) {
+      els.metadataFamilyInput.focus();
+    }
+  }
+
+  function closeMetadataDialog() {
+    if (els.metadataDialog.hidden) return;
+    els.metadataDialog.hidden = true;
+    if (els.onboarding.hidden) setAppLocked(false);
+    const target = metadataDialogReturnFocus;
+    metadataDialogReturnFocus = null;
+    if (target && target.getClientRects().length > 0) {
+      try {
+        target.focus({ preventScroll: true });
+      } catch (error) {
+        // Focus restoration is optional.
+      }
+    }
+  }
+
+  function saveMetadataDialog() {
+    const familyName = cleanFontMetadataText(els.metadataFamilyInput.value, 64);
+    const cjkFamily = cleanFontMetadataText(els.metadataCjkFamilyInput.value, 64);
+    const version = cleanFontMetadataText(els.metadataVersionInput.value, 24);
+    if (!familyName) {
+      toast('字体名称不能为空。', true);
+      els.metadataFamilyInput.focus();
+      return;
+    }
+    if (!cjkFamily) {
+      toast('中文名称不能为空。', true);
+      els.metadataCjkFamilyInput.focus();
+      return;
+    }
+    if (!/^\d+(?:\.\d+){0,2}$/.test(version)) {
+      toast('版本格式无效，应为 1.000。', true);
+      els.metadataVersionInput.focus();
+      return;
+    }
+    state.fontMetadata = normalizeFontMetadata({
+      familyName: familyName,
+      cjkFamily: cjkFamily,
+      version: version,
+      designer: els.metadataDesignerInput.value,
+      copyright: els.metadataCopyrightInput.value,
+    });
+    lastExportFile = null;
+    scheduleSave();
+    renderStats();
+    closeMetadataDialog();
+    toast('元数据已保存。');
+  }
+
   /* ---------------- UI events ---------------- */
 
   function clearQueueIfNeeded() {
@@ -2725,6 +2895,31 @@
       if (event.key === 'Tab') trapFocusIn(els.helpDialogCard, event);
     });
     els.saveButtonTop.addEventListener('click', openExportPage);
+    els.openMetadataButton.addEventListener('click', function () {
+      openMetadataDialog(els.openMetadataButton);
+    });
+    els.metadataCloseButton.addEventListener('click', closeMetadataDialog);
+    els.metadataCancelButton.addEventListener('click', closeMetadataDialog);
+    els.metadataSaveButton.addEventListener('click', saveMetadataDialog);
+    els.metadataDialog.addEventListener('click', function (event) {
+      if (event.target === els.metadataDialog) closeMetadataDialog();
+    });
+    els.metadataDialog.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMetadataDialog();
+        return;
+      }
+      if (event.key === 'Tab') {
+        trapFocusIn(els.metadataDialogCard, event);
+        return;
+      }
+      if (event.key === 'Enter' && event.target && event.target.classList &&
+        event.target.classList.contains('metadata-input')) {
+        event.preventDefault();
+        saveMetadataDialog();
+      }
+    });
     for (const item of document.querySelectorAll('.more-panel .menu-item')) {
       item.addEventListener('click', function () {
         const details = item.closest('details');
@@ -3158,7 +3353,8 @@
     window.addEventListener('keydown', function (event) {
       // The onboarding gate owns the screen until the user picks a way to
       // start: typing shortcuts must not edit or clear background strokes.
-      if (!els.onboarding.hidden || !els.docDialog.hidden || !els.exportPage.hidden || !els.helpDialog.hidden) return;
+      if (!els.onboarding.hidden || !els.docDialog.hidden || !els.exportPage.hidden ||
+        !els.helpDialog.hidden || !els.metadataDialog.hidden) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === 'TEXTAREA' || tag === 'INPUT') return;

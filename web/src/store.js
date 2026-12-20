@@ -173,6 +173,7 @@
       canvasScale: state.canvasScale,
       previewFontSize: state.previewFontSize,
       importedAdjust: state.importedAdjust || {},
+      fontMetadata: state.fontMetadata || {},
       glyphs: glyphs,
     };
   }

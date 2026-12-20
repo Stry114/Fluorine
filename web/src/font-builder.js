@@ -445,18 +445,25 @@
     const opts = options || {};
     const cjk = opts.cjk === true;
     const subfamily = opts.subfamily || 'Regular';
+    const version = typeof opts.version === 'string' && opts.version.trim()
+      ? opts.version.trim()
+      : '1.000';
+    const designer = typeof opts.designer === 'string' ? opts.designer.trim() : '';
+    const copyright = typeof opts.copyright === 'string' ? opts.copyright.trim() : '';
     // The zh-CN family name follows the Microsoft CJK convention ("微软雅黑",
     // "等线"): "<Latin family> 手写" so Word shows a distinct Chinese entry.
     const cjkFamily = cjk ? (opts.cjkFamily || (latinFamily + ' 手写')) : '';
 
     const entries = [
       [0x0409, 1, latinFamily],
-      [0x0409, 2, subfamily],
-      [0x0409, 3, postScriptName + '-1.000'],
+      [0x0409, 3, postScriptName + '-' + version],
       [0x0409, 4, latinFamily + ' ' + subfamily],
-      [0x0409, 5, 'Version 1.000'],
+      [0x0409, 5, 'Version ' + version],
       [0x0409, 6, postScriptName],
+      [0x0409, 2, subfamily],
     ];
+    if (copyright) entries.push([0x0409, 0, copyright]);
+    if (designer) entries.push([0x0409, 9, designer]);
     if (cjk) {
       entries.push(
         [0x0804, 1, cjkFamily],
@@ -464,6 +471,9 @@
         [0x0804, 4, cjkFamily + ' ' + subfamily],
       );
     }
+    entries.sort(function (a, b) {
+      return a[0] - b[0] || a[1] - b[1];
+    });
 
     const encoded = entries.map(function (entry) {
       const writer = new ByteWriter();
@@ -863,6 +873,9 @@
           cjk: ranges.hasHanzi,
           subfamily: options.subfamily,
           cjkFamily: options.cjkFamily,
+          version: options.version,
+          designer: options.designer,
+          copyright: options.copyright,
         }),
       },
       { tag: 'post', data: makePostTable() },
