@@ -28,15 +28,20 @@
     const dx = Number(source.dx);
     const dy = Number(source.dy);
     const scale = Number(source.scale);
+    const trailing = Number(source.trailing);
     return {
       dx: Number.isFinite(dx) ? Math.min(600, Math.max(-600, dx)) : 0,
       dy: Number.isFinite(dy) ? Math.min(600, Math.max(-600, dy)) : 0,
       scale: Number.isFinite(scale) ? Math.min(2, Math.max(0.3, scale)) : 1,
+      // Optional white space after the ink (before the next glyph's origin),
+      // used by the auto-alignment action. Zero keeps the historic rule
+      // "advance = ink right edge" for every existing glyph.
+      trailing: Number.isFinite(trailing) ? Math.min(2000, Math.max(0, trailing)) : 0,
     };
   }
 
   function defaultAdjust() {
-    return { dx: 0, dy: 0, scale: 1 };
+    return { dx: 0, dy: 0, scale: 1, trailing: 0 };
   }
 
   // Apple Pencil pressure -> stroke-width multiplier (missing pressure = neutral).
@@ -177,7 +182,8 @@
     const bounds = boundsOfContours(contours);
     // advance = ink right edge (rounded like the exported integer contours), so
     // the next glyph origin lands exactly on this ink's right edge.
-    const advance = Math.min(MAX_ADVANCE, Math.max(MIN_ADVANCE, Math.round(bounds.maxX)));
+    const advance = Math.min(MAX_ADVANCE,
+      Math.max(MIN_ADVANCE, Math.round(bounds.maxX + resolvedAdjust.trailing)));
 
     return {
       contours: contours,

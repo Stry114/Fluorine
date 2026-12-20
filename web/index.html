@@ -10,123 +10,274 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Fluorine">
-  <link rel="manifest" href="manifest.webmanifest?v=38">
+  <link rel="manifest" href="manifest.webmanifest?v=42">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <title>Fluorine Web · 用手写生成字体</title>
-  <link rel="stylesheet" href="styles.css?v=38">
+  <link rel="stylesheet" href="styles.css?v=42">
   <!--
     关键脚本提前用 defer 下载执行：页面可以先画出遮罩和“正在载入”提示，
     不再等全部脚本（含 pdf.js 等大文件）就绪后才显示引导，慢网下也不会露出可操作的后台。
   -->
-  <script defer src="src/models.js?v=38"></script>
-  <script defer src="src/charset.js?v=38"></script>
-  <script defer src="src/presets.js?v=38"></script>
-  <script defer src="src/geometry.js?v=38"></script>
-  <script defer src="src/normalizer.js?v=38"></script>
-  <script defer src="src/font-builder.js?v=38"></script>
-  <script defer src="vendor/pdf.min.js?v=38"></script>
-  <script defer src="vendor/pdf.worker.min.js?v=38"></script>
-  <script defer src="src/docx.js?v=38"></script>
-  <script defer src="vendor/opentype.min.js?v=38"></script>
-  <script defer src="src/imported-font.js?v=38"></script>
-  <script defer src="src/notebook.js?v=38"></script>
-  <script defer src="src/store.js?v=38"></script>
-  <script defer src="src/app.js?v=38"></script>
+  <script defer src="src/models.js?v=42"></script>
+  <script defer src="src/charset.js?v=42"></script>
+  <script defer src="src/presets.js?v=42"></script>
+  <script defer src="src/geometry.js?v=42"></script>
+  <script defer src="src/normalizer.js?v=42"></script>
+  <script defer src="src/font-builder.js?v=42"></script>
+  <script defer src="vendor/pdf.min.js?v=42"></script>
+  <script defer src="vendor/pdf.worker.min.js?v=42"></script>
+  <script defer src="src/docx.js?v=42"></script>
+  <script defer src="vendor/opentype.min.js?v=42"></script>
+  <script defer src="src/imported-font.js?v=42"></script>
+  <script defer src="src/notebook.js?v=42"></script>
+  <script defer src="src/alignment.js?v=42"></script>
+  <script defer src="src/store.js?v=42"></script>
+  <script defer src="src/app.js?v=42"></script>
 </head>
 <body class="onboarding-open">
   <!-- 引导完成前整块后台界面都是 inert：点击、键盘焦点、读屏和快捷键都不能操作它。 -->
   <div class="app-shell" id="appShell" inert aria-hidden="true">
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">F</span>
-      <span class="brand-name">Fluorine</span>
-      <span class="brand-tag">Web</span>
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L20 6.5"/></symbol>
+    <symbol id="ic-undo" viewBox="0 0 24 24"><path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-4"/></symbol>
+    <symbol id="ic-rewrite" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="ic-selection" viewBox="0 0 24 24"><path d="M6 4v16M18 4v16M9 8h6M9 12h6M9 16h4"/></symbol>
+    <symbol id="ic-reset-all" viewBox="0 0 24 24"><path d="M4 5h9M4 10h6M4 15h6"/><path d="M18.5 9.5a6 6 0 1 0 .6 6.5"/><path d="M19 4.5V10h-5.5"/></symbol>
+    <symbol id="ic-next" viewBox="0 0 24 24"><path d="M5 5l7 7-7 7"/><path d="M17 5v14"/></symbol>
+    <symbol id="ic-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></symbol>
+    <symbol id="ic-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12l7 7 7-7"/></symbol>
+    <symbol id="ic-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 5l-7 7 7 7"/></symbol>
+    <symbol id="ic-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></symbol>
+    <symbol id="ic-zoom-in" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/><path d="M11 8v6"/><path d="M8 11h6"/></symbol>
+    <symbol id="ic-zoom-out" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/><path d="M8 11h6"/></symbol>
+    <symbol id="ic-align-current" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="9" y="9" width="6" height="6" rx="1.2"/></symbol>
+    <symbol id="ic-align-all" viewBox="0 0 24 24"><rect x="3.5" y="4" width="5" height="5" rx="1"/><rect x="15.5" y="4" width="5" height="5" rx="1"/><rect x="3.5" y="15" width="5" height="5" rx="1"/><rect x="15.5" y="15" width="5" height="5" rx="1"/><path d="M10.5 6.5h3M10.5 17.5h3M6 11v2M18 11v2"/></symbol>
+    <symbol id="ic-text-smaller" viewBox="0 0 24 24"><path d="M3.5 18L8.5 6l5 12"/><path d="M5 14.2h7"/><path d="M14 10h6"/></symbol>
+    <symbol id="ic-text-bigger" viewBox="0 0 24 24"><path d="M3.5 18L8.5 6l5 12"/><path d="M5 14.2h7"/><path d="M17 7v6M14 10h6"/></symbol>
+    <symbol id="ic-stroke-thin" viewBox="0 0 24 24"><path d="M4 17c2-7 4 3 7-2s4-5 6-7" style="stroke-width:1.1"/><path d="M18.5 5v4M16.5 7h4"/></symbol>
+    <symbol id="ic-stroke-thick" viewBox="0 0 24 24"><path d="M4 17c2-7 4 3 7-2s4-5 6-7" style="stroke-width:3"/><path d="M18.5 5v4M16.5 7h4"/></symbol>
+    <symbol id="ic-doc" viewBox="0 0 24 24"><path d="M6.5 3.5h7L17 7v13.5H6.5z"/><path d="M13.5 3.5V7H17"/><path d="M9.5 11h5M9.5 14.5h5M9.5 18h3"/></symbol>
+    <symbol id="ic-font" viewBox="0 0 24 24"><path d="M7 3.5h6.5L18 8v12.5H7z"/><path d="M13.5 3.5V8H18"/><path d="M9.7 18.2l2.3-6.2 2.3 6.2M10.5 16.2h3"/></symbol>
+    <symbol id="ic-export" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 11L12 15.5 16.5 11"/><path d="M5 19.5h14"/></symbol>
+    <symbol id="ic-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" style="fill:currentColor;stroke:none"/><circle cx="12" cy="12" r="1.4" style="fill:currentColor;stroke:none"/><circle cx="19" cy="12" r="1.4" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="ic-backup" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 11L12 15.5 16.5 11"/><path d="M5 19.5h14"/></symbol>
+    <symbol id="ic-restore" viewBox="0 0 24 24"><path d="M12 15V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M5 19.5h14"/></symbol>
+    <symbol id="ic-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.3"/><circle cx="6" cy="12" r="2.3"/><circle cx="18" cy="19" r="2.3"/><path d="M8.2 10.8l7.6-4.6M8.2 13.2l7.6 4.6"/></symbol>
+    <symbol id="ic-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="ic-diag" viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></symbol>
+  </svg>
+  <header class="officebar" id="officebar">
+    <div class="titlebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">F</span>
+        <span class="brand-name">Fluorine</span>
+      </div>
+      <nav class="ribbon-tabs" role="tablist" aria-label="顶部工具栏">
+        <button type="button" class="ribbon-tab is-active" id="ribbonTabEdit" role="tab" aria-selected="true" aria-controls="ribbonPanelEdit" data-ribbon-tab="edit">编辑</button>
+        <button type="button" class="ribbon-tab" id="ribbonTabMove" role="tab" aria-selected="false" aria-controls="ribbonPanelMove" data-ribbon-tab="move" tabindex="-1">移动</button>
+        <button type="button" class="ribbon-tab" id="ribbonTabTools" role="tab" aria-selected="false" aria-controls="ribbonPanelTools" data-ribbon-tab="tools" tabindex="-1">工具</button>
+        <button type="button" class="ribbon-tab" id="ribbonTabFiles" role="tab" aria-selected="false" aria-controls="ribbonPanelFiles" data-ribbon-tab="files" tabindex="-1">文件</button>
+      </nav>
+      <div class="titlebar-meta">
+        <span class="doc-chip" title="当前文段">
+          <svg class="chip-svg" aria-hidden="true"><use href="#ic-doc"></use></svg>
+          <span class="doc-chip-name" id="paragraphName">医学常用字表</span>
+        </span>
+        <span class="imported-font-label" id="importedFontLabel" hidden></span>
+        <span class="recorded-stat" id="recordedStat">已录入 0 个字符</span>
+        <details class="more-menu" id="moreMenu">
+          <summary class="more-toggle" title="更多操作" aria-label="更多操作">
+            <svg aria-hidden="true"><use href="#ic-more"></use></svg>
+          </summary>
+          <div class="more-panel">
+            <button type="button" class="menu-item" id="backupButton"><svg aria-hidden="true"><use href="#ic-backup"></use></svg>备份 JSON</button>
+            <button type="button" class="menu-item" id="restoreButton"><svg aria-hidden="true"><use href="#ic-restore"></use></svg>恢复备份</button>
+            <input type="file" id="restoreInput" accept=".json,application/json" hidden>
+            <button type="button" class="menu-item" id="shareButton" hidden><svg aria-hidden="true"><use href="#ic-share"></use></svg>分享字体</button>
+            <button type="button" class="menu-item" id="removeFontButton" hidden><svg aria-hidden="true"><use href="#ic-minus"></use></svg>移除底稿</button>
+          </div>
+        </details>
+      </div>
     </div>
-    <div class="top-actions">
-      <button type="button" class="button" id="openTextButton">打开文段</button>
-      <button type="button" class="button" id="openFontButton">底稿字体</button>
-      <button type="button" class="button" id="backupButton">备份 JSON</button>
-      <button type="button" class="button" id="restoreButton">恢复</button>
-      <input type="file" id="restoreInput" accept=".json,application/json" hidden>
-      <button type="button" class="button" id="diagnosticsToggle" aria-expanded="false" aria-controls="diagPanel">输入诊断</button>
-      <button type="button" class="button button-primary" id="exportButton">导出 TTF</button>
+
+    <div class="ribbon-panels">
+      <section class="ribbon-panel" id="ribbonPanelEdit" role="tabpanel" aria-labelledby="ribbonTabEdit" data-ribbon-panel="edit">
+        <div class="ribbon-group">
+          <div class="rb-controls">
+            <button type="button" class="rb-btn rb-primary" id="confirmButton" title="确认字符（Enter）">
+              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-check"></use></svg></span>
+              <span class="rb-label">确认</span>
+            </button>
+            <button type="button" class="rb-btn" id="undoStrokeButton" title="撤销一笔（Z / Backspace）">
+              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-undo"></use></svg></span>
+              <span class="rb-label">撤销一笔</span>
+            </button>
+            <button type="button" class="rb-btn" id="clearStrokesButton" title="重写当前字（清空当前笔迹）">
+              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-rewrite"></use></svg></span>
+              <span class="rb-label">重写</span>
+            </button>
+          </div>
+          <div class="ribbon-group-title">笔画编辑</div>
+        </div>
+        <span class="ribbon-divider" aria-hidden="true"></span>
+        <div class="ribbon-group">
+          <div class="rb-controls">
+            <button type="button" class="rb-btn" id="rerecordSelectionButton" title="先在录入区滑动选择文字，再点这里重录">
+              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-selection"></use></svg></span>
+              <span class="rb-label">重录选区</span>
+              <span class="rb-badge" id="selectionCount" hidden></span>
+            </button>
+            <button type="button" class="rb-btn rb-danger" id="resetAllButton" title="清除全部已录入字形，从头重录全文（底稿保留）">
+              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-reset-all"></use></svg></span>
+              <span class="rb-label">重录全文</span>
+            </button>
+            <button type="button" class="rb-btn" id="startNextButton" title="跳到下一个未录入的字符">
+              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-next"></use></svg></span>
+              <span class="rb-label">下一个未录入</span>
+            </button>
+          </div>
+          <div class="ribbon-group-title">重新录入</div>
+        </div>
+      </section>
+
+      <section class="ribbon-panel" id="ribbonPanelMove" role="tabpanel" aria-labelledby="ribbonTabMove" data-ribbon-panel="move" hidden>
+        <div class="ribbon-group">
+          <div class="rb-controls">
+            <div class="rb-icon-group" role="group" aria-label="方向移动">
+              <button type="button" class="rb-icon-btn" id="moveUpButton" title="上移 20" aria-label="上移"><svg class="rb-svg" aria-hidden="true"><use href="#ic-arrow-up"></use></svg></button>
+              <button type="button" class="rb-icon-btn" id="moveDownButton" title="下移 20" aria-label="下移"><svg class="rb-svg" aria-hidden="true"><use href="#ic-arrow-down"></use></svg></button>
+              <button type="button" class="rb-icon-btn" id="moveLeftButton" title="左移 20" aria-label="左移"><svg class="rb-svg" aria-hidden="true"><use href="#ic-arrow-left"></use></svg></button>
+              <button type="button" class="rb-icon-btn" id="moveRightButton" title="右移 20" aria-label="右移"><svg class="rb-svg" aria-hidden="true"><use href="#ic-arrow-right"></use></svg></button>
+            </div>
+            <span class="rb-mini-divider" aria-hidden="true"></span>
+            <div class="rb-icon-group" role="group" aria-label="缩放">
+              <button type="button" class="rb-icon-btn" id="scaleDownButton" title="缩小 5%" aria-label="缩小"><svg class="rb-svg" aria-hidden="true"><use href="#ic-zoom-out"></use></svg></button>
+              <button type="button" class="rb-icon-btn" id="scaleUpButton" title="放大 5%" aria-label="放大"><svg class="rb-svg" aria-hidden="true"><use href="#ic-zoom-in"></use></svg></button>
+            </div>
+          </div>
+          <div class="ribbon-group-title">上下左右移动 · 缩放</div>
+        </div>
+        <span class="ribbon-divider" aria-hidden="true"></span>
+        <div class="ribbon-group">
+          <div class="rb-controls">
+            <button type="button" class="rb-btn rb-align-btn" id="alignCurrentButton" title="自动对齐当前汉字：按墨迹居中并统一字距，保持字形大小">
+              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-align-current"></use></svg></span>
+              <span class="rb-label">对齐当前字</span>
+            </button>
+            <button type="button" class="rb-btn rb-align-btn" id="alignAllButton" title="按同样的规则自动对齐全部已录入的汉字">
+              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-align-all"></use></svg></span>
+              <span class="rb-label">全文自动对齐</span>
+            </button>
+          </div>
+          <div class="ribbon-group-title">自动对齐（保留原有大小）</div>
+        </div>
+      </section>
+
+      <section class="ribbon-panel" id="ribbonPanelTools" role="tabpanel" aria-labelledby="ribbonTabTools" data-ribbon-panel="tools" hidden>
+        <div class="ribbon-group">
+          <div class="rb-controls rb-control-inline">
+            <button type="button" class="rb-icon-btn" id="fontSizeSmallerButton" title="字号缩小" aria-label="字号缩小"><svg class="rb-svg" aria-hidden="true"><use href="#ic-text-smaller"></use></svg></button>
+            <input type="range" id="previewFontSizeInput" class="rb-range" min="16" max="96" step="2" value="60" aria-label="预览字号">
+            <button type="button" class="rb-icon-btn" id="fontSizeBiggerButton" title="字号放大" aria-label="字号放大"><svg class="rb-svg" aria-hidden="true"><use href="#ic-text-bigger"></use></svg></button>
+            <output class="rb-value" id="previewFontSizeValue" for="previewFontSizeInput">60px</output>
+          </div>
+          <div class="ribbon-group-title">字号</div>
+        </div>
+        <span class="ribbon-divider" aria-hidden="true"></span>
+        <div class="ribbon-group">
+          <div class="rb-controls rb-control-inline">
+            <button type="button" class="rb-icon-btn" id="strokeThinnerButton" title="笔画变细" aria-label="笔画变细"><svg class="rb-svg" aria-hidden="true"><use href="#ic-stroke-thin"></use></svg></button>
+            <input type="range" id="strokeWidthInput" class="rb-range" min="20" max="100" step="4" value="80" aria-label="笔画粗细">
+            <button type="button" class="rb-icon-btn" id="strokeThickerButton" title="笔画变粗" aria-label="笔画变粗"><svg class="rb-svg" aria-hidden="true"><use href="#ic-stroke-thick"></use></svg></button>
+            <output class="rb-value" id="strokeWidthValue" for="strokeWidthInput">80</output>
+          </div>
+          <div class="ribbon-group-title">笔画粗细</div>
+        </div>
+        <span class="ribbon-divider" aria-hidden="true"></span>
+        <div class="ribbon-group">
+          <div class="rb-controls rb-control-inline">
+            <label class="ribbon-check" for="smoothInput">
+              <input type="checkbox" id="smoothInput" checked>
+              <span class="switch" aria-hidden="true"></span>
+              <span class="ribbon-check-label">防抖</span>
+            </label>
+            <input type="range" id="smoothStrengthInput" class="rb-range" min="0" max="90" step="5" value="50" aria-label="防抖幅度">
+            <output class="rb-value" id="smoothStrengthValue" for="smoothStrengthInput">50%</output>
+          </div>
+          <div class="ribbon-group-title">防抖幅度开关</div>
+        </div>
+        <span class="ribbon-divider" aria-hidden="true"></span>
+        <div class="ribbon-group">
+          <div class="rb-controls rb-control-inline">
+            <label class="ribbon-check" for="penOnlyInput">
+              <input type="checkbox" id="penOnlyInput" checked>
+              <span class="switch" aria-hidden="true"></span>
+              <span class="ribbon-check-label">仅 Apple Pencil</span>
+            </label>
+            <button type="button" class="rb-btn rb-compact" id="diagnosticsToggle" aria-expanded="false" aria-controls="diagPanel" title="查看笔的指针类型、压力和采样率">
+              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-diag"></use></svg></span>
+              <span class="rb-label">输入诊断</span>
+            </button>
+          </div>
+          <div class="ribbon-group-title">书写设备</div>
+        </div>
+      </section>
+
+      <section class="ribbon-panel" id="ribbonPanelFiles" role="tabpanel" aria-labelledby="ribbonTabFiles" data-ribbon-panel="files" hidden>
+        <div class="ribbon-group">
+          <div class="rb-controls">
+            <button type="button" class="rb-btn" id="openTextButton" title="打开文稿：选择预设文段、重新选择文件，或编辑当前文段">
+              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-doc"></use></svg></span>
+              <span class="rb-label">打开文稿</span>
+            </button>
+            <button type="button" class="rb-btn" id="openFontButton" title="打开底稿字体 TTF，继续在已有字形上录入">
+              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-font"></use></svg></span>
+              <span class="rb-label">打开 TTF</span>
+            </button>
+            <button type="button" class="rb-btn rb-primary" id="exportButton" title="导出 TTF 字体">
+              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-export"></use></svg></span>
+              <span class="rb-label">导出 TTF</span>
+            </button>
+          </div>
+          <div class="ribbon-group-title">文件</div>
+        </div>
+        <span class="ribbon-divider" aria-hidden="true"></span>
+        <p class="ribbon-note">打开文稿可选择预设字表、重新选择文件，或直接编辑当前工作区的文段。</p>
+      </section>
+    </div>
+
+    <div class="diagnostics diagnostics-popover" id="diagPanel" hidden>
+      <div class="diagnostics-grid">
+        <div><span>pointerType</span><strong id="diagPointerType">—</strong></div>
+        <div><span>pressure</span><strong id="diagPressure">—</strong></div>
+        <div><span>tiltX / tiltY</span><strong id="diagTilt">—</strong></div>
+        <div><span>altitude / azimuth</span><strong id="diagAngles">—</strong></div>
+        <div><span>coalesced</span><strong id="diagCoalesced">—</strong></div>
+        <div><span>采样率</span><strong id="diagRate">—</strong></div>
+        <div><span>hover / buttons</span><strong id="diagHover">—</strong></div>
+        <div><span>touchType</span><strong id="diagTouchType">—</strong></div>
+      </div>
+      <p class="diagnostics-note">在方框中写字即可看到实时数值。USB-C 版 Apple Pencil 没有压感，pressure 会保持固定值。</p>
     </div>
   </header>
 
   <main class="workspace">
-    <section class="panel paragraph-panel" aria-labelledby="paragraphHeading">
-      <div class="panel-heading">
+    <section class="panel editor-panel" aria-labelledby="paragraphHeading">
+      <div class="editor-head">
         <div>
-          <p class="eyebrow">文段</p>
+          <p class="eyebrow">录入区</p>
           <h1 id="paragraphHeading">今天写点什么</h1>
         </div>
-        <span class="file-name" id="paragraphName">尚未打开文段</span>
-      </div>
-
-      <div class="preset-row">
-        <label for="presetSelect">预设文段</label>
-        <select id="presetSelect">
-          <option value="default">医学常用字表</option>
-          <option value="drugs">药理学名词表</option>
-          <option value="custom" hidden>自定义文稿</option>
-        </select>
-      </div>
-
-      <textarea id="paragraphInput" class="paragraph-input" rows="4" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="在这里粘贴或输入文段，也可以打开 TXT / Markdown / DOCX / PDF。&#10;录入队列会按字符在文段中首次出现的顺序生成。&#10;留空时使用默认医学常用字表（数字、字母 + 1000 个人卫版医学教材常用字按频率排序）。"></textarea>
-
-      <div class="preview-actions">
-        <button type="button" class="button button-primary" id="startNextButton">录入下一个未录入字符</button>
-        <button type="button" class="button" id="rerecordSelectionButton" title="先在右侧文段输入框或左侧段落预览中选中文字，再点这里重录">重录选区</button>
-        <span class="recorded-stat" id="recordedStat">已录入 0 个字符</span>
-      </div>
-
-      <aside class="correction-panel" aria-label="字形预览与几何参数">
-        <div class="correction-heading">
-          <span>字形预览（详细参数）</span>
-          <span class="correction-legend"><i class="legend-collision"></i>碰撞框 <i class="legend-ink"></i>墨迹框</span>
-        </div>
-        <div class="correction-canvas-wrap">
-          <canvas id="correctionCanvas" class="correction-canvas"></canvas>
-        </div>
-        <div id="correctionStats" class="correction-stats">
-          <div class="empty">选择字符并开始书写后，这里会显示字形结果。</div>
-        </div>
-      </aside>
-
-      <div class="queue-heading">
-        <h2>待录入队列</h2>
-        <span id="queueCount" class="queue-count"></span>
-      </div>
-      <div id="queueChips" class="queue-chips"></div>
-
-      <div class="danger-row">
-        <button type="button" class="button button-danger" id="resetAllButton">放弃草稿（全部重录）</button>
-        <span class="danger-hint">清除全部已录入的手写字符，从文段开头重新录入；导入的底稿字体保留。</span>
-      </div>
-
-      <div class="panel-footer">
-        <span id="statusLine" class="status-line" role="status"></span>
-      </div>
-    </section>
-
-    <section class="panel writing-panel" aria-labelledby="writingHeading">
-      <div class="writing-heading">
-        <div class="target-block">
-          <p class="eyebrow" id="writingHeading">当前字符</p>
-          <div id="targetCharacter" class="target-character" aria-live="polite">—</div>
-          <div id="targetProgress" class="target-progress"></div>
-        </div>
-        <div class="writing-actions">
-          <button type="button" class="button" id="undoStrokeButton">撤销一笔</button>
-          <button type="button" class="button" id="clearStrokesButton">清空当前</button>
-          <button type="button" class="button button-primary" id="confirmButton">确认字符</button>
-        </div>
+        <span class="editor-tip">在文字上横向滑动可框选要重录的选区</span>
       </div>
 
       <div class="preview-label">
         <span>段落预览 · 手写区</span>
-        <span class="preview-legend"><i class="legend-recorded"></i>已录入 <i class="legend-missing"></i>待录入</span>
+        <span class="preview-label-right">
+          <span class="selection-hint" id="selectionHint" hidden></span>
+          <span class="preview-legend"><i class="legend-recorded"></i>已录入 <i class="legend-missing"></i>待录入</span>
+        </span>
       </div>
       <div class="float-toolbar" id="floatToolbar" role="toolbar" aria-label="书写快捷工具">
         <button type="button" class="ft-btn ft-primary ft-large" id="ftConfirm" title="确认字符（Enter）" aria-label="确认字符">
@@ -165,51 +316,43 @@
         <div class="canvas-badge" id="lastPointerBadge">等待笔迹</div>
       </div>
 
-      <p class="writing-hint" id="writingHint">正在编辑的那一行整行变灰；虚线框仅标记当前字的位置（可稍微写出框外），直接在该行书写；用浮窗箭头/放大镜微调。手掌接触屏幕时尽量先落笔，再放松手掌。</p>
+      <p class="writing-hint" id="writingHint">在虚线框内直接书写；在文字上横向滑动可选择要重录的选区，再用顶部「重录选区」重录。手掌接触屏幕时尽量先落笔，再放松手掌。</p>
 
-      <div class="settings-row">
-        <label class="slider-field" for="strokeWidthInput">
-          <span>笔画粗细</span>
-          <input type="range" id="strokeWidthInput" min="20" max="100" step="4" value="80">
-          <output id="strokeWidthValue" for="strokeWidthInput">80</output>
-        </label>
-        <label class="slider-field" for="previewFontSizeInput">
-          <span>预览字号</span>
-          <input type="range" id="previewFontSizeInput" min="16" max="96" step="2" value="60">
-          <output id="previewFontSizeValue" for="previewFontSizeInput">60px</output>
-        </label>
-        <label class="checkbox-field">
-          <input type="checkbox" id="penOnlyInput" checked>
-          <span>仅 Apple Pencil（忽略手指）</span>
-        </label>
-        <label class="checkbox-field">
-          <input type="checkbox" id="smoothInput" checked>
-          <span>防抖平滑</span>
-        </label>
-        <label class="slider-field" for="smoothStrengthInput">
-          <span>平滑幅度</span>
-          <input type="range" id="smoothStrengthInput" min="0" max="90" step="5" value="50">
-          <output id="smoothStrengthValue" for="smoothStrengthInput">50%</output>
-        </label>
-        <span class="imported-font-label" id="importedFontLabel" hidden></span>
-        <button type="button" class="button" id="removeFontButton" hidden>移除底稿</button>
-        <button type="button" class="button" id="shareButton" hidden>分享字体</button>
-      </div>
-
-      <div class="diagnostics" id="diagPanel" hidden>
-        <div class="diagnostics-grid">
-          <div><span>pointerType</span><strong id="diagPointerType">—</strong></div>
-          <div><span>pressure</span><strong id="diagPressure">—</strong></div>
-          <div><span>tiltX / tiltY</span><strong id="diagTilt">—</strong></div>
-          <div><span>altitude / azimuth</span><strong id="diagAngles">—</strong></div>
-          <div><span>coalesced</span><strong id="diagCoalesced">—</strong></div>
-          <div><span>采样率</span><strong id="diagRate">—</strong></div>
-          <div><span>hover / buttons</span><strong id="diagHover">—</strong></div>
-          <div><span>touchType</span><strong id="diagTouchType">—</strong></div>
-        </div>
-        <p class="diagnostics-note">在方框中写字即可看到实时数值。USB-C 版 Apple Pencil 没有压感，pressure 会保持固定值。</p>
+      <div class="panel-footer">
+        <span id="statusLine" class="status-line" role="status"></span>
       </div>
     </section>
+
+    <aside class="sidebar" aria-label="当前录入信息">
+      <section class="panel side-card target-card" aria-labelledby="writingHeading">
+        <p class="eyebrow" id="writingHeading">当前字符</p>
+        <div class="target-row">
+          <div id="targetCharacter" class="target-character" aria-live="polite">—</div>
+          <div id="targetProgress" class="target-progress"></div>
+        </div>
+      </section>
+
+      <section class="panel side-card correction-panel" aria-label="字形预览与几何参数">
+        <div class="correction-heading">
+          <span>字形预览</span>
+          <span class="correction-legend"><i class="legend-collision"></i>碰撞框 <i class="legend-ink"></i>墨迹框</span>
+        </div>
+        <div class="correction-canvas-wrap">
+          <canvas id="correctionCanvas" class="correction-canvas"></canvas>
+        </div>
+        <div id="correctionStats" class="correction-stats">
+          <div class="empty">选择字符并开始书写后，这里会显示字形结果。</div>
+        </div>
+      </section>
+
+      <section class="panel side-card queue-card" aria-labelledby="queueHeading">
+        <div class="queue-heading">
+          <h2 id="queueHeading">待录入队列</h2>
+          <span id="queueCount" class="queue-count"></span>
+        </div>
+        <div id="queueChips" class="queue-chips"></div>
+      </section>
+    </aside>
   </main>
 
   <div class="export-page" id="exportPage" hidden>
@@ -243,6 +386,48 @@
       </div>
     </div>
   </div>
+  </div>
+
+  <div class="doc-dialog" id="docDialog" hidden>
+    <div class="doc-card" id="docDialogCard" role="dialog" aria-modal="true" aria-labelledby="docDialogTitle" tabindex="-1">
+      <div class="doc-head">
+        <div>
+          <p class="eyebrow">文稿</p>
+          <h2 id="docDialogTitle">打开文稿</h2>
+        </div>
+        <button type="button" class="dialog-close" id="docCloseButton" aria-label="关闭">✕</button>
+      </div>
+      <div class="doc-body">
+        <section class="doc-section">
+          <h3>选择预设文段</h3>
+          <div class="doc-preset-grid">
+            <button type="button" class="doc-preset" id="docPresetDefault">
+              <span class="doc-preset-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.2 5.1 7.8 4.5 4.5 4.7v12.6c3.3-.2 5.7.4 7.5 1.8 1.8-1.4 4.2-2 7.5-1.8V4.7c-3.3-.2-5.7.4-7.5 1.8z"/><path d="M12 6.5V19"/><path d="M8.2 9.6v3M6.7 11.1h3"/></svg></span>
+              <span class="doc-preset-copy"><strong>医学常用字表</strong><small>1000个人卫版医学教材常用字按频率排序</small></span>
+            </button>
+            <button type="button" class="doc-preset" id="docPresetDrugs">
+              <span class="doc-preset-icon doc-preset-icon-warm" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><rect x="3" y="8.5" width="18" height="7" rx="3.5"/><path d="M12 8.5v7"/></g></svg></span>
+              <span class="doc-preset-copy"><strong>药理学名词表</strong><small>涵盖药理学教材所有药物</small></span>
+            </button>
+          </div>
+        </section>
+        <section class="doc-section">
+          <div class="doc-section-head"><h3>从文件打开</h3><span>TXT / MD / DOCX / PDF</span></div>
+          <button type="button" class="doc-file-button" id="docChooseFileButton">
+            <span class="doc-preset-icon doc-preset-icon-neutral" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/><path d="M5 14v5.5h14V14"/></svg></span>
+            <span class="doc-preset-copy"><strong>重新选择文件作为文段</strong><small>文件内容会替换当前文段，已录入的字形会保留。</small></span>
+          </button>
+        </section>
+        <section class="doc-section">
+          <div class="doc-section-head"><h3>编辑当前文段</h3><span id="docTextInfo"></span></div>
+          <textarea id="paragraphInput" class="paragraph-input doc-textarea" rows="6" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="在这里粘贴或输入文段，也可以从上方选择预设或文件。&#10;录入队列按字符在文段中首次出现的顺序生成。"></textarea>
+          <p class="doc-edit-hint">可以直接修改或粘贴文字；改动会立即同步到录入区和待录入顺序。</p>
+        </section>
+      </div>
+      <div class="doc-actions">
+        <button type="button" class="doc-done" id="docDoneButton">完成</button>
+      </div>
+    </div>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

@@ -20,7 +20,7 @@
     onboardRetry: document.getElementById('onboardRetry'),
     onboardStep2Title: document.getElementById('onboardStep2Title'),
     onboardStep2Desc: document.getElementById('onboardStep2Desc'),
-    topbar: document.querySelector('.topbar'),
+    officebar: document.getElementById('officebar'),
     openTextButton: document.getElementById('openTextButton'),
     textFileInput: document.getElementById('textFileInput'),
     openFontButton: document.getElementById('openFontButton'),
@@ -38,11 +38,21 @@
     fillFontName: document.getElementById('fillFontName'),
     exportPreviewEn: document.getElementById('exportPreviewEn'),
     exportPreviewZh: document.getElementById('exportPreviewZh'),
+    docDialog: document.getElementById('docDialog'),
+    docDialogCard: document.getElementById('docDialogCard'),
+    docCloseButton: document.getElementById('docCloseButton'),
+    docDoneButton: document.getElementById('docDoneButton'),
+    docChooseFileButton: document.getElementById('docChooseFileButton'),
+    docPresetDefault: document.getElementById('docPresetDefault'),
+    docPresetDrugs: document.getElementById('docPresetDrugs'),
+    docTextInfo: document.getElementById('docTextInfo'),
     paragraphName: document.getElementById('paragraphName'),
     paragraphInput: document.getElementById('paragraphInput'),
     startNextButton: document.getElementById('startNextButton'),
     rerecordSelectionButton: document.getElementById('rerecordSelectionButton'),
     recordedStat: document.getElementById('recordedStat'),
+    selectionHint: document.getElementById('selectionHint'),
+    selectionCount: document.getElementById('selectionCount'),
     paragraphPreview: document.getElementById('paragraphPreview'),
     paragraphPreviewText: document.getElementById('paragraphPreviewText'),
     baselineRule: document.getElementById('baselineRule'),
@@ -74,6 +84,18 @@
     ftRight: document.getElementById('ftRight'),
     ftBigger: document.getElementById('ftBigger'),
     ftSmaller: document.getElementById('ftSmaller'),
+    moveUpButton: document.getElementById('moveUpButton'),
+    moveDownButton: document.getElementById('moveDownButton'),
+    moveLeftButton: document.getElementById('moveLeftButton'),
+    moveRightButton: document.getElementById('moveRightButton'),
+    scaleDownButton: document.getElementById('scaleDownButton'),
+    scaleUpButton: document.getElementById('scaleUpButton'),
+    alignCurrentButton: document.getElementById('alignCurrentButton'),
+    alignAllButton: document.getElementById('alignAllButton'),
+    fontSizeSmallerButton: document.getElementById('fontSizeSmallerButton'),
+    fontSizeBiggerButton: document.getElementById('fontSizeBiggerButton'),
+    strokeThinnerButton: document.getElementById('strokeThinnerButton'),
+    strokeThickerButton: document.getElementById('strokeThickerButton'),
     penOnlyInput: document.getElementById('penOnlyInput'),
     smoothInput: document.getElementById('smoothInput'),
     smoothStrengthInput: document.getElementById('smoothStrengthInput'),
@@ -87,7 +109,6 @@
     onboardOpenDoc: document.getElementById('onboardOpenDoc'),
     onboardDefault: document.getElementById('onboardDefault'),
     onboardDrugs: document.getElementById('onboardDrugs'),
-    presetSelect: document.getElementById('presetSelect'),
     importedFontLabel: document.getElementById('importedFontLabel'),
     removeFontButton: document.getElementById('removeFontButton'),
     shareButton: document.getElementById('shareButton'),
@@ -167,6 +188,38 @@
     const number = Number(value);
     if (!Number.isFinite(number)) return DEFAULT_SMOOTH_STRENGTH;
     return Math.min(90, Math.max(0, Math.round(number)));
+  }
+
+  // Shared by the slider and the ribbon's 细/粗 buttons.
+  function updateStrokeWidth(value) {
+    state.strokeWidth = clampStrokeWidth(value);
+    els.strokeWidthInput.value = String(state.strokeWidth);
+    els.strokeWidthValue.textContent = String(state.strokeWidth);
+    scheduleSave();
+    redrawCanvas();
+    if (normalizeTimer) clearTimeout(normalizeTimer);
+    normalizeTimer = setTimeout(function () {
+      normalizeTimer = null;
+      refreshNormalized();
+      if (previewTimer) clearTimeout(previewTimer);
+      previewTimer = setTimeout(function () {
+        previewTimer = null;
+        rebuildPreviewFont();
+      }, 120);
+      renderTarget();
+      renderQueue();
+      renderStats();
+    }, 80);
+  }
+
+  // Shared by the slider and the ribbon's 字号放大/缩小 buttons.
+  function updatePreviewFontSize(value) {
+    state.previewFontSize = clampPreviewFontSize(value);
+    els.previewFontSizeInput.value = String(state.previewFontSize);
+    els.previewFontSizeValue.textContent = state.previewFontSize + 'px';
+    scheduleSave();
+    applyPreviewFontSize();
+    updateCanvasSize();
   }
 
   function buildState(parsed) {
@@ -262,6 +315,11 @@
   let lastExportFile = null;
   let lastPreviewSelection = '';
   let lastTextareaSelection = '';
+  let previewSelectionStart = -1;
+  let previewSelectionEnd = -1;
+  let previewSelectionDrag = null;
+  let suppressNextPreviewClick = false;
+  let docDialogShowsDefault = false;
 
   let normalizeTimer = null;
   let previewTimer = null;
@@ -300,7 +358,7 @@
     const glyph = importedFont.glyph(character);
     if (!glyph) return null;
     const adjust = F.NotebookMetrics.clampAdjust(state.importedAdjust && state.importedAdjust[character]);
-    if (adjust.dx === 0 && adjust.dy === 0 && adjust.scale === 1) return glyph;
+    if (adjust.dx === 0 && adjust.dy === 0 && adjust.scale === 1 && !adjust.trailing) return glyph;
     const bounds = F.NotebookMetrics.boundsOfContours(glyph.contours);
     const centerX = (bounds.minX + bounds.maxX) / 2;
     const contours = glyph.contours.map(function (contour) {
@@ -403,6 +461,7 @@
   }
 
   function resetSessionToFirstMissing() {
+    clearPreviewSelection();
     sessionPositions = null;
     sessionCursor = 0;
     sessionIsRerecord = false;
@@ -491,7 +550,7 @@
       const record = state.glyphs[ch];
       if (record && record.strokes && record.strokes.length) continue;
       const adjust = F.NotebookMetrics.clampAdjust(state.importedAdjust[ch]);
-      if (adjust.dx === 0 && adjust.dy === 0 && adjust.scale === 1) continue;
+      if (adjust.dx === 0 && adjust.dy === 0 && adjust.scale === 1 && !adjust.trailing) continue;
       const glyph = adjustedImportedGlyph(ch);
       if (glyph) result[ch] = glyph;
     }
@@ -750,6 +809,7 @@
     }
     preview.appendChild(fragment);
     markEditLine();
+    if (previewSelectionStart >= 0) applyPreviewSelectionClasses();
   }
 
   // Gray out every character on the line that contains the editing target.
@@ -817,7 +877,9 @@
 
   function syncAdjustControls() {
     const disabled = !targetCharacter();
-    for (const btn of [els.ftUp, els.ftDown, els.ftLeft, els.ftRight, els.ftBigger, els.ftSmaller]) {
+    for (const btn of [els.ftUp, els.ftDown, els.ftLeft, els.ftRight, els.ftBigger, els.ftSmaller,
+      els.moveUpButton, els.moveDownButton, els.moveLeftButton, els.moveRightButton,
+      els.scaleUpButton, els.scaleDownButton, els.alignCurrentButton]) {
       btn.disabled = disabled;
     }
   }
@@ -826,7 +888,12 @@
   function nudgeAdjust(kind) {
     const step = 20;
     const scaleStep = 0.05;
-    const next = { dx: currentAdjust.dx, dy: currentAdjust.dy, scale: currentAdjust.scale };
+    const next = {
+      dx: currentAdjust.dx,
+      dy: currentAdjust.dy,
+      scale: currentAdjust.scale,
+      trailing: currentAdjust.trailing,
+    };
     if (kind === 'up') next.dy += step;
     else if (kind === 'down') next.dy -= step;
     else if (kind === 'left') next.dx -= step;
@@ -838,7 +905,12 @@
     const record = target ? state.glyphs[target] : null;
     if (!draftStrokes.length) {
       if (record) {
-        record.adjust = { dx: currentAdjust.dx, dy: currentAdjust.dy, scale: currentAdjust.scale };
+        record.adjust = {
+          dx: currentAdjust.dx,
+          dy: currentAdjust.dy,
+          scale: currentAdjust.scale,
+          trailing: currentAdjust.trailing,
+        };
         scheduleSave();
         refreshNormalized(target);
         schedulePreviewFontRebuild();
@@ -849,6 +921,7 @@
           dx: currentAdjust.dx,
           dy: currentAdjust.dy,
           scale: currentAdjust.scale,
+          trailing: currentAdjust.trailing,
         };
         scheduleSave();
         schedulePreviewFontRebuild();
@@ -864,6 +937,95 @@
       previewTimer = null;
       rebuildPreviewFont();
     }, 100);
+  }
+
+  // Auto-alignment reuses the rule from scripts/align-font.py: keep the
+  // written scale, centre the ink horizontally in a cell of
+  // ceil(width) + 2×40 units, move its vertical centre to the set median, and
+  // leave non-hanzi glyphs alone.
+  function alignableGlyphEntries() {
+    if (!F.GlyphAligner) return [];
+    const entries = [];
+    for (const key of Object.keys(state.glyphs)) {
+      if (!F.GlyphAligner.isHanzi(key)) continue;
+      const record = state.glyphs[key];
+      if (!record || !record.strokes || !record.strokes.length) continue;
+      const metrics = normalizedGlyphs[key] || buildMetricsFor(key);
+      if (!metrics) continue;
+      entries.push({ key: key, character: key, adjust: record.adjust, bounds: metrics.bounds });
+    }
+    return entries;
+  }
+
+  function hasAlignableGlyph() {
+    if (!F.GlyphAligner) return false;
+    for (const key of Object.keys(state.glyphs)) {
+      if (!F.GlyphAligner.isHanzi(key)) continue;
+      const record = state.glyphs[key];
+      if (record && record.strokes && record.strokes.length) return true;
+    }
+    return false;
+  }
+
+  function applyAlignmentUpdates(updates) {
+    if (!updates.length) return 0;
+    const target = targetCharacter();
+    let applied = 0;
+    for (const update of updates) {
+      const record = state.glyphs[update.key];
+      if (!record) continue;
+      record.adjust = F.NotebookMetrics.clampAdjust(update.adjust);
+      if (update.key === target) currentAdjust = F.NotebookMetrics.clampAdjust(record.adjust);
+      applied += 1;
+    }
+    if (!applied) return 0;
+    refreshNormalized();
+    saveStateNow();
+    renderAll();
+    schedulePreviewFontRebuild();
+    return applied;
+  }
+
+  function alignCurrentGlyph() {
+    const target = targetCharacter();
+    if (!target) {
+      toast('请先选择一个要录入的字符。', true);
+      return;
+    }
+    if (!F.GlyphAligner.isHanzi(target)) {
+      toast('自动对齐只作用于汉字字形；当前字符“' + target + '”保持不变。');
+      return;
+    }
+    const record = state.glyphs[target];
+    if (!record || !record.strokes || !record.strokes.length) {
+      toast(importedFont && importedFont.hasGlyph(target)
+        ? '当前字来自底稿字体，暂时只能对齐手写录入的汉字。'
+        : '当前字还没有录入，先写好这个字再自动对齐。', true);
+      return;
+    }
+    refreshNormalized();
+    const updates = F.GlyphAligner.alignEntries(alignableGlyphEntries());
+    const update = updates.find(function (item) { return item.key === target; });
+    if (!update) {
+      toast('当前字没有可用的字形轮廓。', true);
+      return;
+    }
+    applyAlignmentUpdates([update]);
+    setStatus('已自动对齐当前字“' + target + '”：字形居中、统一字距，保留原有大小。');
+    toast('已对齐当前字“' + target + '”');
+  }
+
+  function alignAllGlyphs() {
+    refreshNormalized();
+    const entries = alignableGlyphEntries();
+    if (!entries.length) {
+      toast('还没有可对齐的手写汉字。', true);
+      return;
+    }
+    const updates = F.GlyphAligner.alignEntries(entries);
+    const applied = applyAlignmentUpdates(updates);
+    setStatus('已按墨迹居中、统一字距自动对齐全文 ' + applied + ' 个汉字，保留原有大小。');
+    toast('已自动对齐 ' + applied + ' 个汉字');
   }
 
   function renderTarget() {
@@ -956,9 +1118,12 @@
     els.ftConfirm.disabled = els.confirmButton.disabled;
     els.ftUndo.disabled = els.undoStrokeButton.disabled;
     els.ftRewrite.disabled = els.clearStrokesButton.disabled;
-    for (const btn of [els.ftUp, els.ftDown, els.ftLeft, els.ftRight, els.ftBigger, els.ftSmaller]) {
+    for (const btn of [els.ftUp, els.ftDown, els.ftLeft, els.ftRight, els.ftBigger, els.ftSmaller,
+      els.moveUpButton, els.moveDownButton, els.moveLeftButton, els.moveRightButton,
+      els.scaleUpButton, els.scaleDownButton]) {
       btn.disabled = !target;
     }
+    els.alignAllButton.disabled = !hasAlignableGlyph();
     els.startNextButton.disabled = missingCharacters().length === 0;
     els.rerecordSelectionButton.disabled = !sourceText().trim();
     els.exportButton.disabled = !hasAnyGlyph();
@@ -967,12 +1132,18 @@
   }
 
   function renderAll() {
-    els.paragraphInput.value = state.paragraphText;
+    els.paragraphInput.value = state.paragraphText ||
+      (docDialogShowsDefault && !els.docDialog.hidden ? sourceText() : '');
     els.paragraphName.textContent = state.paragraphName ||
       (state.paragraphText.trim() ? '未命名文段' : '医学常用字表');
-    els.presetSelect.value = state.paragraphText.trim() === ''
-      ? 'default'
-      : (F.Presets && state.paragraphText === F.Presets.drugs.text ? 'drugs' : 'custom');
+    if (els.docTextInfo) {
+      els.docTextInfo.textContent = uniqueVisibleCharacters(sourceText()).length + ' 个不同字符';
+    }
+    if (els.docPresetDefault && els.docPresetDrugs) {
+      els.docPresetDefault.classList.toggle('is-active', state.paragraphText.trim() === '');
+      els.docPresetDrugs.classList.toggle('is-active',
+        Boolean(F.Presets && state.paragraphText === F.Presets.drugs.text));
+    }
     els.strokeWidthInput.value = String(state.strokeWidth);
     els.strokeWidthValue.textContent = String(state.strokeWidth);
     els.previewFontSizeInput.value = String(state.previewFontSize);
@@ -1008,6 +1179,7 @@
     ) {
       return false;
     }
+    clearPreviewSelection();
     editIndex = index;
     sessionPositions = (options && options.positions) || null;
     sessionCursor = 0;
@@ -1037,6 +1209,102 @@
     const chars = sourceChars();
     if (index < 0 || index >= chars.length) return;
     setEditPosition(index, { rerecord: hasGlyph(chars[index]) });
+  }
+
+  // Sliding across the paragraph preview picks a contiguous text range. This
+  // is deliberately separate from the browser's text selection: the preview
+  // is a handwriting surface, so the range is tracked by character index.
+  function clearPreviewSelection() {
+    previewSelectionStart = -1;
+    previewSelectionEnd = -1;
+    lastPreviewSelection = '';
+    for (const span of els.paragraphPreviewText.querySelectorAll('.preview-char.is-selected')) {
+      span.classList.remove('is-selected');
+    }
+    if (els.selectionHint) {
+      els.selectionHint.hidden = true;
+      els.selectionHint.textContent = '';
+    }
+    if (els.selectionCount) {
+      els.selectionCount.hidden = true;
+      els.selectionCount.textContent = '';
+    }
+    if (els.rerecordSelectionButton) els.rerecordSelectionButton.classList.remove('has-selection');
+  }
+
+  function applyPreviewSelectionClasses() {
+    if (previewSelectionStart < 0 || previewSelectionEnd < 0) return 0;
+    const start = Math.min(previewSelectionStart, previewSelectionEnd);
+    const end = Math.max(previewSelectionStart, previewSelectionEnd);
+    let count = 0;
+    for (const span of els.paragraphPreviewText.querySelectorAll('.preview-char')) {
+      const index = Number(span.dataset.index);
+      const selected = index >= start && index <= end;
+      span.classList.toggle('is-selected', selected);
+      if (selected) count += 1;
+    }
+    return count;
+  }
+
+  function setPreviewSelection(anchor, focus) {
+    if (anchor < 0 || focus < 0) return;
+    previewSelectionStart = Math.min(anchor, focus);
+    previewSelectionEnd = Math.max(anchor, focus);
+    const count = applyPreviewSelectionClasses();
+    if (!count) {
+      clearPreviewSelection();
+      return;
+    }
+    lastPreviewSelection = sourceChars().slice(previewSelectionStart, previewSelectionEnd + 1).join('');
+    lastTextareaSelection = '';
+    if (els.selectionHint) {
+      els.selectionHint.hidden = false;
+      els.selectionHint.textContent = '已选 ' + count + ' 字';
+    }
+    if (els.selectionCount) {
+      els.selectionCount.hidden = false;
+      els.selectionCount.textContent = String(count);
+    }
+    els.rerecordSelectionButton.classList.add('has-selection');
+  }
+
+  function previewIndexAtPoint(clientX, clientY) {
+    const containerRect = els.paragraphPreview.getBoundingClientRect();
+    if (clientX < containerRect.left - 16 || clientX > containerRect.right + 16 ||
+        clientY < containerRect.top - 16 || clientY > containerRect.bottom + 16) {
+      return -1;
+    }
+    let best = -1;
+    let bestDistance = Infinity;
+    for (const span of els.paragraphPreviewText.querySelectorAll('.preview-char')) {
+      const rect = span.getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right &&
+          clientY >= rect.top && clientY <= rect.bottom) {
+        return Number(span.dataset.index);
+      }
+      const dx = clientX < rect.left ? rect.left - clientX : (clientX > rect.right ? clientX - rect.right : 0);
+      const dy = clientY < rect.top ? rect.top - clientY : (clientY > rect.bottom ? clientY - rect.bottom : 0);
+      const distance = dx * dx + dy * dy;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = Number(span.dataset.index);
+      }
+    }
+    return best;
+  }
+
+  // Exact hit (no nearest fallback): true only when the point is inside one of
+  // the visible character boxes. Useful where the writing canvas overlaps a
+  // neighbouring character and a click should mean "select that character".
+  function previewCharIndexAtPointStrict(clientX, clientY) {
+    for (const span of els.paragraphPreviewText.querySelectorAll('.preview-char')) {
+      const rect = span.getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right &&
+          clientY >= rect.top && clientY <= rect.bottom) {
+        return Number(span.dataset.index);
+      }
+    }
+    return -1;
   }
 
   function selectCharacter(character) {
@@ -1441,6 +1709,7 @@
         setStatus('已打开“' + file.name + '”。文段中的字符都已录入。');
       }
       rebuildPreviewFont();
+      if (!els.docDialog.hidden) closeDocDialog();
     }).catch(function (error) {
       toast('打开失败：' + (error && error.message ? error.message : error), true);
     });
@@ -1508,6 +1777,10 @@
       baselineY: overflow + cellSize,
       padTop: overflow,
     };
+    // Keep enough room above the first line for the floating quick toolbar at
+    // every preview font size (it is positioned above the target cell).
+    els.paragraphPreview.style.setProperty('--editor-top-pad',
+      Math.round(cellSize * 0.55 + 49) + 'px');
   }
 
   // Place the overlay canvas over the target cell and draw the notebook baseline
@@ -1516,11 +1789,15 @@
     const span = els.paragraphPreview.querySelector('.preview-char.is-target');
     const probe = els.paragraphPreview.querySelector('.baseline-probe');
     if (!span || !probe) {
+      els.paragraphPreview.classList.remove('has-target');
       canvas.style.display = 'none';
       els.baselineRule.style.display = 'none';
       els.floatToolbar.style.display = 'none';
       return;
     }
+    // Reserve enough top padding for the floating toolbar above a first-line
+    // target, so it never covers the editor heading.
+    els.paragraphPreview.classList.add('has-target');
     canvas.style.display = 'block';
     const containerRect = els.paragraphPreview.getBoundingClientRect();
     const spanRect = span.getBoundingClientRect();
@@ -2024,6 +2301,13 @@
       return;
     }
 
+    // The overlay canvas is larger than the glyph and can cover part of the
+    // next character. A press that actually lands on another character is a
+    // selection gesture (handled by the preview's pointerdown listener), not
+    // the start of a stroke.
+    const overCharacter = previewCharIndexAtPointStrict(event.clientX, event.clientY);
+    if (overCharacter >= 0 && overCharacter !== editIndex) return;
+
     if (activePointerId !== null) {
       // A second finger cancels an in-progress finger stroke; pen strokes are
       // never interrupted by a palm or another finger.
@@ -2161,6 +2445,84 @@
     }, { passive: false });
   }
 
+  /* ---------------- Ribbon / document dialog ---------------- */
+
+  function setRibbonTab(name, focusTab) {
+    const tabs = Array.from(document.querySelectorAll('[data-ribbon-tab]'));
+    const selected = tabs.find(function (tab) {
+      return tab.getAttribute('data-ribbon-tab') === name;
+    });
+    if (!selected) return;
+    for (const tab of tabs) {
+      const active = tab === selected;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      tab.tabIndex = active ? 0 : -1;
+    }
+    for (const panel of document.querySelectorAll('[data-ribbon-panel]')) {
+      panel.hidden = panel.id !== selected.getAttribute('aria-controls');
+    }
+    if (focusTab) selected.focus();
+  }
+
+  function focusableIn(container) {
+    return Array.from(container.querySelectorAll(
+      'button:not([disabled]):not([hidden]), textarea:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+    )).filter(function (element) {
+      return !element.closest('[hidden]') && element.getClientRects().length > 0;
+    });
+  }
+
+  function trapFocusIn(container, event) {
+    const elements = focusableIn(container);
+    if (!elements.length) {
+      event.preventDefault();
+      return;
+    }
+    const first = elements[0];
+    const last = elements[elements.length - 1];
+    const active = document.activeElement;
+    const inside = elements.indexOf(active) !== -1;
+    if (event.shiftKey) {
+      if (!inside || active === first) {
+        last.focus();
+        event.preventDefault();
+      }
+    } else if (!inside || active === last) {
+      first.focus();
+      event.preventDefault();
+    }
+  }
+
+  function openDocDialog() {
+    if (!els.docDialog.hidden) return;
+    docDialogShowsDefault = !state.paragraphText;
+    els.paragraphInput.value = state.paragraphText || sourceText();
+    els.docDialog.hidden = false;
+    setAppLocked(true);
+    els.docDialog.scrollTop = 0;
+    try {
+      els.docDialogCard.focus({ preventScroll: true });
+    } catch (error) {
+      els.docDialogCard.focus();
+    }
+  }
+
+  function closeDocDialog() {
+    if (els.docDialog.hidden) return;
+    docDialogShowsDefault = false;
+    els.docDialog.hidden = true;
+    if (els.onboarding.hidden) setAppLocked(false);
+    const active = document.activeElement;
+    if (active && els.docDialog.contains(active) && els.openTextButton.getClientRects().length > 0) {
+      try {
+        els.openTextButton.focus({ preventScroll: true });
+      } catch (error) {
+        // Focus is a nicety, not a prerequisite for closing the dialog.
+      }
+    }
+  }
+
   /* ---------------- UI events ---------------- */
 
   function clearQueueIfNeeded() {
@@ -2183,8 +2545,53 @@
     }, true);
 
     els.openTextButton.addEventListener('click', function () {
+      openDocDialog();
+    });
+    const ribbonTabs = Array.from(document.querySelectorAll('[data-ribbon-tab]'));
+    for (const tab of ribbonTabs) {
+      tab.addEventListener('click', function () {
+        setRibbonTab(tab.getAttribute('data-ribbon-tab'));
+      });
+      tab.addEventListener('keydown', function (event) {
+        const index = ribbonTabs.indexOf(tab);
+        let nextIndex = -1;
+        if (event.key === 'ArrowRight') nextIndex = (index + 1) % ribbonTabs.length;
+        else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + ribbonTabs.length) % ribbonTabs.length;
+        else if (event.key === 'Home') nextIndex = 0;
+        else if (event.key === 'End') nextIndex = ribbonTabs.length - 1;
+        if (nextIndex < 0) return;
+        event.preventDefault();
+        setRibbonTab(ribbonTabs[nextIndex].getAttribute('data-ribbon-tab'), true);
+      });
+    }
+    els.docCloseButton.addEventListener('click', closeDocDialog);
+    els.docDoneButton.addEventListener('click', closeDocDialog);
+    els.docChooseFileButton.addEventListener('click', function () {
       els.textFileInput.click();
     });
+    els.docPresetDefault.addEventListener('click', function () {
+      applyPreset('default');
+    });
+    els.docPresetDrugs.addEventListener('click', function () {
+      applyPreset('drugs');
+    });
+    els.docDialog.addEventListener('click', function (event) {
+      if (event.target === els.docDialog) closeDocDialog();
+    });
+    els.docDialog.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeDocDialog();
+        return;
+      }
+      if (event.key === 'Tab') trapFocusIn(els.docDialogCard, event);
+    });
+    for (const item of document.querySelectorAll('.more-panel .menu-item')) {
+      item.addEventListener('click', function () {
+        const details = item.closest('details');
+        if (details) details.open = false;
+      });
+    }
     els.textFileInput.addEventListener('change', function () {
       const file = els.textFileInput.files && els.textFileInput.files[0];
       els.textFileInput.value = '';
@@ -2258,9 +2665,6 @@
       if (event.target !== els.onboarding) return;
       focusOnboard();
     });
-    els.presetSelect.addEventListener('change', function () {
-      applyPreset(els.presetSelect.value);
-    });
     els.openFontButton.addEventListener('click', function () {
       els.fontFileInput.click();
     });
@@ -2271,7 +2675,9 @@
     });
 
     els.paragraphInput.addEventListener('input', function () {
+      docDialogShowsDefault = false;
       state.paragraphText = els.paragraphInput.value;
+      clearPreviewSelection();
       lastPreviewSelection = '';
       lastTextareaSelection = '';
       clearQueueIfNeeded();
@@ -2312,11 +2718,15 @@
 
     els.rerecordSelectionButton.addEventListener('click', function () {
       const input = els.paragraphInput;
+      // The primary path: a range slid out in the handwriting preview.
+      let selection = '';
+      if (previewSelectionStart >= 0 && previewSelectionEnd >= previewSelectionStart) {
+        selection = sourceChars().slice(previewSelectionStart, previewSelectionEnd + 1).join('');
+      }
       const textareaSelection = input && input.selectionEnd > input.selectionStart
         ? input.value.slice(input.selectionStart, input.selectionEnd)
         : '';
-      let selection = '';
-      if (document.activeElement === input && textareaSelection) {
+      if (!selection && document.activeElement === input && textareaSelection) {
         selection = textareaSelection;
       }
       if (!selection && window.getSelection) selection = window.getSelection().toString();
@@ -2326,7 +2736,7 @@
       lastPreviewSelection = '';
       const queue = uniqueVisibleCharacters(selection);
       if (!queue.length) {
-        toast('请先在右侧文段输入框或左侧段落预览中选中要重新录入的文字。', true);
+        toast('请先在录入区的文字上滑动选择选区，再点“重录选区”。', true);
         return;
       }
       const positions = queue
@@ -2337,7 +2747,100 @@
       }
     });
 
+    // Drag across the preview to select a contiguous character range. A tap
+    // (no movement) keeps the old behaviour: select that character for
+    // recording / re-recording.
+    let previewDrag = null;
+    els.paragraphPreview.addEventListener('pointerdown', function (event) {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (event.button !== undefined && event.button !== 0) return;
+      let index = -1;
+      const charSpan = event.target.closest ? event.target.closest('.preview-char') : null;
+      if (charSpan && els.paragraphPreviewText.contains(charSpan)) {
+        index = Number(charSpan.dataset.index);
+      } else if (event.target.closest && event.target.closest('#writingCanvas')) {
+        // With pen-only mode a finger/touch on the overlay canvas is not used
+        // for writing, so let it start a selection there as well.
+        if (shouldAcceptPointerType(event.pointerType)) {
+          // Pen/mouse on the canvas writes only when the point belongs to the
+          // target character; the canvas's own handler already returned for a
+          // press that actually lands on another character.
+          const hit = previewCharIndexAtPointStrict(event.clientX, event.clientY);
+          if (hit < 0 || hit === editIndex) return;
+          index = hit;
+        } else {
+          index = previewIndexAtPoint(event.clientX, event.clientY);
+        }
+      } else {
+        return;
+      }
+      if (!Number.isFinite(index)) return;
+      if (index < 0) return;
+      clearPreviewSelection();
+      previewDrag = {
+        pointerId: event.pointerId,
+        anchorIndex: index,
+        focusIndex: index,
+        startX: event.clientX,
+        startY: event.clientY,
+        moved: false,
+      };
+      try {
+        els.paragraphPreview.setPointerCapture(event.pointerId);
+      } catch (error) {
+        // Pointer capture is optional; the drag still works inside the preview.
+      }
+      if (event.pointerType !== 'touch') event.preventDefault();
+    });
+    els.paragraphPreview.addEventListener('pointermove', function (event) {
+      if (!previewDrag || event.pointerId !== previewDrag.pointerId) return;
+      if (!previewDrag.moved) {
+        const dx = event.clientX - previewDrag.startX;
+        const dy = event.clientY - previewDrag.startY;
+        if (Math.hypot(dx, dy) < 5) return;
+        previewDrag.moved = true;
+      }
+      const index = previewIndexAtPoint(event.clientX, event.clientY);
+      if (index < 0) return;
+      previewDrag.focusIndex = index;
+      setPreviewSelection(previewDrag.anchorIndex, index);
+      if (event.pointerType !== 'touch') event.preventDefault();
+    });
+    function finishPreviewDrag(event, cancelled) {
+      if (!previewDrag || event.pointerId !== previewDrag.pointerId) return;
+      const drag = previewDrag;
+      previewDrag = null;
+      try {
+        els.paragraphPreview.releasePointerCapture(event.pointerId);
+      } catch (error) {
+        // Ignore a missing capture.
+      }
+      suppressNextPreviewClick = true;
+      setTimeout(function () { suppressNextPreviewClick = false; }, 0);
+      if (cancelled) {
+        // A cancelled pointer usually means the browser took over for a
+        // scroll; do not leave an accidental partial selection behind.
+        clearPreviewSelection();
+        return;
+      }
+      if (drag.moved) {
+        if (previewSelectionStart >= 0 && previewSelectionEnd >= previewSelectionStart) {
+          const count = els.paragraphPreviewText.querySelectorAll('.preview-char.is-selected').length;
+          setStatus('已选择 ' + count + ' 个字符，可点顶部「重录选区」重新录入。');
+        }
+      } else {
+        selectPosition(drag.anchorIndex);
+      }
+    }
+    els.paragraphPreview.addEventListener('pointerup', function (event) {
+      finishPreviewDrag(event, false);
+    });
+    els.paragraphPreview.addEventListener('pointercancel', function (event) {
+      finishPreviewDrag(event, true);
+    });
+
     els.paragraphPreview.addEventListener('click', function (event) {
+      if (suppressNextPreviewClick) return;
       const target = event.target.closest ? event.target.closest('.preview-char') : null;
       if (!target || !target.dataset.character) return;
       if (window.getSelection && window.getSelection().toString().length > 0) return;
@@ -2366,34 +2869,34 @@
     els.ftRight.addEventListener('click', function () { nudgeAdjust('right'); });
     els.ftBigger.addEventListener('click', function () { nudgeAdjust('bigger'); });
     els.ftSmaller.addEventListener('click', function () { nudgeAdjust('smaller'); });
+    els.moveUpButton.addEventListener('click', function () { nudgeAdjust('up'); });
+    els.moveDownButton.addEventListener('click', function () { nudgeAdjust('down'); });
+    els.moveLeftButton.addEventListener('click', function () { nudgeAdjust('left'); });
+    els.moveRightButton.addEventListener('click', function () { nudgeAdjust('right'); });
+    els.scaleUpButton.addEventListener('click', function () { nudgeAdjust('bigger'); });
+    els.scaleDownButton.addEventListener('click', function () { nudgeAdjust('smaller'); });
+    els.alignCurrentButton.addEventListener('click', alignCurrentGlyph);
+    els.alignAllButton.addEventListener('click', alignAllGlyphs);
     els.resetAllButton.addEventListener('click', resetAllProgress);
 
     els.strokeWidthInput.addEventListener('input', function () {
-      state.strokeWidth = clampStrokeWidth(els.strokeWidthInput.value);
-      els.strokeWidthValue.textContent = String(state.strokeWidth);
-      scheduleSave();
-      redrawCanvas();
-      if (normalizeTimer) clearTimeout(normalizeTimer);
-      normalizeTimer = setTimeout(function () {
-        normalizeTimer = null;
-        refreshNormalized();
-        if (previewTimer) clearTimeout(previewTimer);
-        previewTimer = setTimeout(function () {
-          previewTimer = null;
-          rebuildPreviewFont();
-        }, 120);
-        renderTarget();
-        renderQueue();
-        renderStats();
-      }, 80);
+      updateStrokeWidth(els.strokeWidthInput.value);
+    });
+    els.strokeThinnerButton.addEventListener('click', function () {
+      updateStrokeWidth(state.strokeWidth - 4);
+    });
+    els.strokeThickerButton.addEventListener('click', function () {
+      updateStrokeWidth(state.strokeWidth + 4);
     });
 
     els.previewFontSizeInput.addEventListener('input', function () {
-      state.previewFontSize = clampPreviewFontSize(els.previewFontSizeInput.value);
-      els.previewFontSizeValue.textContent = state.previewFontSize + 'px';
-      scheduleSave();
-      applyPreviewFontSize();
-      updateCanvasSize();
+      updatePreviewFontSize(els.previewFontSizeInput.value);
+    });
+    els.fontSizeSmallerButton.addEventListener('click', function () {
+      updatePreviewFontSize(state.previewFontSize - 2);
+    });
+    els.fontSizeBiggerButton.addEventListener('click', function () {
+      updatePreviewFontSize(state.previewFontSize + 2);
     });
 
     els.smoothInput.addEventListener('change', function () {
@@ -2417,8 +2920,8 @@
       state.penOnly = els.penOnlyInput.checked;
       scheduleSave();
       els.writingHint.textContent = state.penOnly
-        ? '正在编辑的那一行整行变灰；虚线框仅标记当前字的位置（可稍微写出框外），直接在该行书写；写完后用滑块微调。手掌接触屏幕时尽量先落笔，再放松手掌。'
-        : '已允许手指书写。为提高精度，仍建议使用 Apple Pencil。';
+        ? '在虚线框内直接书写；在文字上横向滑动可选择要重录的选区，再用顶部「重录选区」重录。手掌接触屏幕时尽量先落笔，再放松手掌。'
+        : '已允许手指书写。在虚线框内直接书写；在文字上横向滑动可选择要重录的选区，再用顶部「重录选区」重录。';
     });
 
     els.exportButton.addEventListener('click', openExportPage);
@@ -2476,7 +2979,7 @@
     window.addEventListener('keydown', function (event) {
       // The onboarding gate owns the screen until the user picks a way to
       // start: typing shortcuts must not edit or clear background strokes.
-      if (!els.onboarding.hidden) return;
+      if (!els.onboarding.hidden || !els.docDialog.hidden || !els.exportPage.hidden) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === 'TEXTAREA' || tag === 'INPUT') return;
@@ -2643,6 +3146,7 @@
     renderAll();
     rebuildPreviewFont();
     closeOnboarding();
+    if (!els.docDialog.hidden) closeDocDialog();
   }
 
   function onboardChooseDefault() {

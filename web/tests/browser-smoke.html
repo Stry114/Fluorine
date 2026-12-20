@@ -15,6 +15,7 @@
 <script src="../vendor/opentype.min.js"></script>
 <script src="../src/imported-font.js"></script>
 <script src="../src/notebook.js"></script>
+<script src="../src/alignment.js"></script>
 <script>
 (async function () {
   const out = [];
@@ -83,6 +84,7 @@
     });
     check(nbFont.data.length > 500 && nbFont.glyphCount === 3, 'notebook metrics build a TTF in the browser');
     check(F.DefaultCharset.characters.length === 1083 && F.DefaultCharset.hanzi.length === 1000 && F.DefaultCharset.hanzi[0] === '的', 'default common-character list loaded (textbook frequency-ordered hanzi + inline punctuation)');
+    check(F.GlyphAligner && F.GlyphAligner.isHanzi('一') && !F.GlyphAligner.isHanzi('A'), 'glyph alignment helper loaded');
     check(F.Presets && F.Presets.drugs.text.split('\n').length === 1156, 'drug-name preset loaded (1156 names)');
 
     const pdfBytes = new Uint8Array(await (await fetch('fixtures/sample.pdf')).arrayBuffer());

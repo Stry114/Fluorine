@@ -11,7 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
 const fixtures = path.join(here, 'fixtures');
 
-for (const file of ['models.js', 'charset.js', 'geometry.js', 'normalizer.js', 'notebook.js', 'store.js', 'presets.js', 'font-builder.js']) {
+for (const file of ['models.js', 'charset.js', 'geometry.js', 'normalizer.js', 'notebook.js', 'alignment.js', 'store.js', 'presets.js', 'font-builder.js']) {
   const source = fs.readFileSync(path.join(root, 'web', 'src', file), 'utf8');
   vm.runInThisContext(source, { filename: file });
 }
@@ -229,6 +229,43 @@ const nbFont = Fluorine.TrueTypeFontBuilder.makeFontData({
 });
 require(nbFont.data.length > 500 && nbFont.glyphCount === 3, 'notebook metrics build a TTF (notdef, 一, space)');
 
+// Auto-alignment: the JS port of scripts/align-font.py keeps the written size,
+// centres the ink in a ceil(width)+80 cell and moves vertical centres to the
+// median of the set. Non-hanzi entries are ignored.
+const AG = Fluorine.GlyphAligner;
+require(AG.isHanzi('一') && !AG.isHanzi('A'), 'aligner targets hanzi only');
+const alignSamples = {
+  '一': [lineStroke],
+  '二': [
+    { points: [{ x: 200, y: 200, time: 0 }, { x: 800, y: 200, time: 0.2 }] },
+    { points: [{ x: 100, y: 500, time: 0 }, { x: 900, y: 500, time: 0.2 }] },
+  ],
+};
+const alignBefore = {};
+const alignEntries = Object.keys(alignSamples).map(function (character) {
+  const metrics = NB.buildGlyph(alignSamples[character], 28, NB.defaultAdjust());
+  alignBefore[character] = metrics;
+  return { key: character, character: character, adjust: NB.defaultAdjust(), bounds: metrics.bounds };
+});
+alignEntries.push({ key: 'A', character: 'A', adjust: NB.defaultAdjust(), bounds: { x: 0, y: 0, width: 10, height: 10 } });
+const alignUpdates = AG.alignEntries(alignEntries);
+require(alignUpdates.length === 2 && !alignUpdates.some(function (u) { return u.key === 'A'; }),
+  'alignment skips non-hanzi glyphs');
+const alignCenters = [];
+for (const update of alignUpdates) {
+  const glyph = NB.buildGlyph(alignSamples[update.key], 28, update.adjust);
+  const before = alignBefore[update.key];
+  const wantedAdvance = Math.ceil(before.bounds.width) + 80;
+  require(update.adjust.scale === 1, `alignment preserves scale for ${update.key}`);
+  close(glyph.bounds.width, before.bounds.width, `alignment keeps ink width for ${update.key}`, 1e-6);
+  close(glyph.bounds.height, before.bounds.height, `alignment keeps ink height for ${update.key}`, 1e-6);
+  require(glyph.advanceWidth === wantedAdvance, `alignment advance ${glyph.advanceWidth} != ${wantedAdvance} for ${update.key}`);
+  close(glyph.bounds.x + glyph.bounds.width / 2, wantedAdvance / 2,
+    `alignment centres ink in the cell for ${update.key}`, 0.02);
+  alignCenters.push(glyph.bounds.y + glyph.bounds.height / 2);
+}
+close(alignCenters[0], alignCenters[1], 'alignment shares the median vertical centre', 0.02);
+
 // Default common-character list: digits, letters, symbols, frequency-ordered hanzi.
 const DC = Fluorine.DefaultCharset;
 require(DC.characters.length === 1083, `default charset size ${DC.characters.length} != 1083`);
@@ -272,6 +309,21 @@ require(expanded.version === 3 && Math.abs(expanded.glyphs.a.strokes[0].points[0
 require(Math.abs(expanded.glyphs.a.strokes[0].points[0].pressure - 0.57) < 0.002, 'store expand restores pressure');
 const legacyRoundtrip = store.expand(JSON.parse(JSON.stringify(storeState)));
 require(legacyRoundtrip.glyphs.a.strokes[0].points[0].time === 123, 'store expand passes legacy objects through');
+
+// Refactored office-style UI: required labels, dialog and ribbon controls.
+const indexHtml = fs.readFileSync(path.join(root, 'web', 'index.html'), 'utf8');
+for (const text of ['打算如何开始？', '你打算以什么顺序录入？', '开始从头录入一个新的字体',
+  '打开我的.ttf文件继续录入', '1000个人卫版医学教材常用字按频率排序', '涵盖药理学教材所有药物',
+  '打开我的文稿，按照文稿的顺序']) {
+  require(indexHtml.includes(text), `onboarding copy is present: ${text}`);
+}
+for (const id of ['ribbonTabEdit', 'ribbonTabMove', 'ribbonTabTools', 'ribbonTabFiles',
+  'alignCurrentButton', 'alignAllButton', 'docDialog', 'docChooseFileButton',
+  'rerecordSelectionButton', 'floatToolbar', 'correctionCanvas', 'queueChips']) {
+  require(indexHtml.includes(`id="${id}"`), `UI control is present: #${id}`);
+}
+require(!indexHtml.includes('id="presetSelect"'), 'old right-side preset select was removed');
+require(!indexHtml.includes('class="panel paragraph-panel'), 'old paragraph panel was removed');
 
 if (failures) {
   console.error(`${failures} failure(s)`);
