@@ -4041,3 +4041,290 @@ body {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Office-style split control for 防抖: big icon with a small chevron. */
+.rb-smooth-dropdown {
+  flex: 0 0 auto;
+}
+
+.ribbon-strip .rb-tools-row .rb-smooth-toggle {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  min-width: 58px;
+  width: 58px;
+  min-height: 52px;
+  padding: 3px 4px;
+  border-radius: 14px;
+}
+
+.rb-smooth-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  width: 100%;
+  height: 26px;
+}
+
+.rb-smooth-toggle .rb-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.rb-smooth-toggle .rb-svg {
+  width: 22px;
+  height: 22px;
+}
+
+.rb-smooth-arrow {
+  flex: 0 0 auto;
+  width: 11px;
+  height: 11px;
+}
+
+.rb-smooth-toggle .rb-label {
+  font-size: 11px;
+  line-height: 1.1;
+}
+
+.ribbon-strip .rb-smooth-dropdown:has(#smoothInput:checked) > .rb-smooth-toggle {
+  background-color: #e3e6f7;
+  color: var(--accent-strong);
+}
+
+.ribbon-strip .rb-smooth-dropdown:has(#smoothInput:checked) > .rb-smooth-toggle:hover {
+  background-color: #dbdff3;
+}
+
+.rb-smooth-popover {
+  width: 232px;
+}
+
+.rb-smooth-enable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ui-line);
+  color: var(--ui-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rb-smooth-enable input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rb-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 18px;
+  border-radius: 999px;
+  background: #d7dbe6;
+  transition: background-color 160ms ease;
+}
+
+.rb-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 160ms ease;
+}
+
+.rb-smooth-enable input:checked + .rb-switch {
+  background: var(--accent);
+}
+
+.rb-smooth-enable input:checked + .rb-switch::after {
+  transform: translateX(14px);
+}
+
+.rb-smooth-enable input:focus-visible + .rb-switch {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.rb-smooth-value {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.rb-smooth-value .rb-dd-value {
+  color: var(--ui-text);
+  font-weight: 700;
+}
+
+/* Welcome screen, shown before the two existing onboarding steps. */
+.welcome-step .onboarding-desc {
+  margin-bottom: 14px;
+}
+
+.welcome-features {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 14px;
+  padding: 4px 16px;
+  border-radius: 20px;
+  background: var(--ui-control);
+  list-style: none;
+}
+
+.welcome-features li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--ui-line);
+}
+
+.welcome-features li:first-child {
+  border-top: 0;
+}
+
+.welcome-feature-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.welcome-feature-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.welcome-features li > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.welcome-features strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.welcome-features small {
+  color: var(--ui-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.welcome-device {
+  padding: 4px 16px;
+  border-radius: 20px;
+  background: var(--ui-control);
+}
+
+.welcome-device-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--ui-line);
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+
+.welcome-device-row:first-child {
+  border-top: 0;
+}
+
+.welcome-device-row strong {
+  color: var(--ui-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.welcome-device-row strong.is-warning {
+  color: #8a5a38;
+}
+
+.welcome-device-note {
+  margin: 0;
+  padding: 10px 0 8px;
+  border-top: 1px solid var(--ui-line);
+  color: #8a5a38;
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.welcome-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.welcome-start {
+  min-height: 42px;
+  padding: 9px 26px;
+  border: 0;
+  border-radius: 16px;
+  background: #e5e8f8;
+  color: var(--accent-strong);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 150ms cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.welcome-start:hover {
+  background: #dce1f5;
+  transform: translateY(-1px);
+}
+
+.welcome-start:active {
+  transform: scale(0.96);
+}
+
+.welcome-start:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.onboarding-step:not([hidden]) {
+  animation: ui-hint-in 180ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
+}
+
+@media (max-width: 560px) {
+  .welcome-features,
+  .welcome-device {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-step:not([hidden]) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

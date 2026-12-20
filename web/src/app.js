@@ -101,6 +101,12 @@
     smoothStrengthInput: document.getElementById('smoothStrengthInput'),
     smoothStrengthValue: document.getElementById('smoothStrengthValue'),
     onboarding: document.getElementById('onboarding'),
+    onboardWelcome: document.getElementById('onboardWelcome'),
+    onboardWelcomeStart: document.getElementById('onboardWelcomeStart'),
+    onboardDeviceName: document.getElementById('onboardDeviceName'),
+    onboardDeviceInput: document.getElementById('onboardDeviceInput'),
+    onboardCompatibility: document.getElementById('onboardCompatibility'),
+    onboardDeviceNote: document.getElementById('onboardDeviceNote'),
     onboardStep1: document.getElementById('onboardStep1'),
     onboardStep2: document.getElementById('onboardStep2'),
     onboardContinue: document.getElementById('onboardContinue'),
@@ -2707,6 +2713,9 @@
       els.textFileInput.value = '';
       handleOpenFile(file);
     });
+    els.onboardWelcomeStart.addEventListener('click', function () {
+      showOnboardStep(1);
+    });
     els.onboardContinue.addEventListener('click', function () {
       if (!onboardingHasCache()) return;
       // Resume immediately: either the saved paragraph already identifies the
@@ -3180,9 +3189,46 @@
     document.body.classList.toggle('onboarding-open', locked);
   }
 
+  function updateWelcomeDevice() {
+    const ua = navigator.userAgent || '';
+    const platform = navigator.platform || '';
+    const touchPoints = Number(navigator.maxTouchPoints) || 0;
+    const isIPad = /iPad/i.test(ua) || (platform === 'MacIntel' && touchPoints > 1);
+    const isIPhone = /iPhone|iPod/i.test(ua);
+    const hasPointer = typeof window.PointerEvent !== 'undefined';
+    const hasTouch = isIPad || touchPoints > 0 || 'ontouchstart' in window;
+    let device = isIPad ? 'iPad' : (isIPhone ? 'iPhone' : '非 iPad 设备');
+    let input = hasTouch
+      ? (hasPointer ? '触控 · 指针输入' : '触控')
+      : (hasPointer ? '鼠标 · 指针输入' : '鼠标 · 键盘');
+    let status = '兼容';
+    let note = '';
+    if (!isIPad) {
+      status = '兼容性有限';
+      note = isIPhone
+        ? '推荐使用 iPad 与 Apple Pencil。可继续进入，手写体验可能受限。'
+        : '当前设备非 iPad。可继续进入，手写与 Apple Pencil 体验可能受限。';
+    } else if (!hasPointer) {
+      status = '兼容性有限';
+      note = '当前浏览器缺少指针输入支持。可继续进入，手写功能可能受限。';
+    }
+    if (els.onboardDeviceName) els.onboardDeviceName.textContent = device;
+    if (els.onboardDeviceInput) els.onboardDeviceInput.textContent = input;
+    if (els.onboardCompatibility) {
+      els.onboardCompatibility.textContent = status;
+      els.onboardCompatibility.classList.toggle('is-warning', !isIPad || !hasPointer);
+    }
+    if (els.onboardDeviceNote) {
+      els.onboardDeviceNote.hidden = !note;
+      els.onboardDeviceNote.textContent = note;
+    }
+  }
+
   function visibleOnboardButtons() {
-    const step = els.onboardStep1.hidden ? els.onboardStep2 : els.onboardStep1;
-    return Array.from(step.querySelectorAll('.onboard-btn')).filter(function (button) {
+    const step = [els.onboardWelcome, els.onboardStep1, els.onboardStep2].find(function (section) {
+      return section && !section.hidden;
+    }) || els.onboardStep1;
+    return Array.from(step.querySelectorAll('button')).filter(function (button) {
       return !button.hidden && !button.disabled && button.getClientRects().length > 0;
     });
   }
@@ -3204,15 +3250,16 @@
     if (els.onboarding.hidden) return;
     els.onboardLoading.hidden = false;
     els.onboardLoading.classList.remove('is-error');
+    els.onboardWelcome.hidden = true;
     els.onboardStep1.hidden = true;
     els.onboardStep2.hidden = true;
     els.onboardRetry.hidden = true;
-    els.onboardLoadingTitle.textContent = '正在准备你的字体工作台…';
-    els.onboardLoadingHint.textContent = '正在读取本地保存的进度，马上就好。';
+    els.onboardLoadingTitle.textContent = '正在载入工作区…';
+    els.onboardLoadingHint.textContent = '正在读取本地保存的进度。';
     if (onboardLoadTimer) clearTimeout(onboardLoadTimer);
     onboardLoadTimer = setTimeout(function () {
       onboardLoadTimer = 0;
-      els.onboardLoadingHint.textContent = '正在读取本地保存的进度，首次打开可能稍慢，请再等一会儿。';
+      els.onboardLoadingHint.textContent = '正在读取本地保存的进度，首次载入可能较慢。';
     }, 2500);
   }
 
@@ -3223,12 +3270,13 @@
     }
     els.onboarding.hidden = false;
     setAppLocked(true);
+    els.onboardWelcome.hidden = true;
     els.onboardStep1.hidden = true;
     els.onboardStep2.hidden = true;
     els.onboardLoading.hidden = false;
     els.onboardLoading.classList.add('is-error');
-    els.onboardLoadingTitle.textContent = '载入时出了点问题';
-    els.onboardLoadingHint.textContent = '本地保存的进度仍在浏览器里。请点“重新载入”再试一次。';
+    els.onboardLoadingTitle.textContent = '载入失败';
+    els.onboardLoadingHint.textContent = '本地进度仍保存在浏览器中。请重新载入。';
     els.onboardRetry.hidden = false;
     try {
       els.onboardRetry.focus({ preventScroll: true });
@@ -3242,19 +3290,24 @@
       clearTimeout(onboardLoadTimer);
       onboardLoadTimer = 0;
     }
+    const isWelcome = step === 0;
     const isStep2 = step === 2;
     const hasCache = onboardingHasCache();
     els.onboarding.hidden = false;
     setAppLocked(true);
     els.onboardLoading.hidden = true;
     els.onboardLoading.classList.remove('is-error');
-    els.onboardStep1.hidden = isStep2;
+    els.onboardWelcome.hidden = !isWelcome;
+    els.onboardStep1.hidden = isWelcome || isStep2;
     els.onboardStep2.hidden = !isStep2;
+    if (isWelcome) updateWelcomeDevice();
     // No saved work, no “读缓存” option at all (not a greyed-out button).
     els.onboardContinue.hidden = !hasCache;
     els.onboardContinue.disabled = !hasCache;
-    els.onboardCard.setAttribute('aria-labelledby', isStep2 ? 'onboardStep2Title' : 'onboardTitle');
-    els.onboardCard.setAttribute('aria-describedby', isStep2 ? 'onboardStep2Desc' : 'onboardDesc');
+    els.onboardCard.setAttribute('aria-labelledby',
+      isWelcome ? 'onboardWelcomeTitle' : (isStep2 ? 'onboardStep2Title' : 'onboardTitle'));
+    els.onboardCard.setAttribute('aria-describedby',
+      isWelcome ? 'onboardWelcomeDesc' : (isStep2 ? 'onboardStep2Desc' : 'onboardDesc'));
     els.onboardCard.removeAttribute('aria-label');
     els.onboarding.scrollTop = 0;
     window.requestAnimationFrame(focusOnboard);
@@ -3376,7 +3429,7 @@
 
     setStatus(restoredBase ? '底稿字体已恢复。' : '');
 
-    showOnboardStep(1);
+    showOnboardStep(0);
     saveStateNow();
     registerServiceWorker();
   }

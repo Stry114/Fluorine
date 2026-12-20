@@ -10,30 +10,30 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Fluorine">
-  <link rel="manifest" href="manifest.webmanifest?v=49">
+  <link rel="manifest" href="manifest.webmanifest?v=51">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <title>Fluorine Web · 用手写生成字体</title>
-  <link rel="stylesheet" href="styles.css?v=49">
+  <link rel="stylesheet" href="styles.css?v=51">
   <!--
     关键脚本提前用 defer 下载执行：页面可以先画出遮罩和“正在载入”提示，
     不再等全部脚本（含 pdf.js 等大文件）就绪后才显示引导，慢网下也不会露出可操作的后台。
   -->
-  <script defer src="src/models.js?v=49"></script>
-  <script defer src="src/charset.js?v=49"></script>
-  <script defer src="src/presets.js?v=49"></script>
-  <script defer src="src/geometry.js?v=49"></script>
-  <script defer src="src/normalizer.js?v=49"></script>
-  <script defer src="src/font-builder.js?v=49"></script>
-  <script defer src="vendor/pdf.min.js?v=49"></script>
-  <script defer src="vendor/pdf.worker.min.js?v=49"></script>
-  <script defer src="src/docx.js?v=49"></script>
-  <script defer src="vendor/opentype.min.js?v=49"></script>
-  <script defer src="src/imported-font.js?v=49"></script>
-  <script defer src="src/notebook.js?v=49"></script>
-  <script defer src="src/alignment.js?v=49"></script>
-  <script defer src="src/store.js?v=49"></script>
-  <script defer src="src/app.js?v=49"></script>
+  <script defer src="src/models.js?v=51"></script>
+  <script defer src="src/charset.js?v=51"></script>
+  <script defer src="src/presets.js?v=51"></script>
+  <script defer src="src/geometry.js?v=51"></script>
+  <script defer src="src/normalizer.js?v=51"></script>
+  <script defer src="src/font-builder.js?v=51"></script>
+  <script defer src="vendor/pdf.min.js?v=51"></script>
+  <script defer src="vendor/pdf.worker.min.js?v=51"></script>
+  <script defer src="src/docx.js?v=51"></script>
+  <script defer src="vendor/opentype.min.js?v=51"></script>
+  <script defer src="src/imported-font.js?v=51"></script>
+  <script defer src="src/notebook.js?v=51"></script>
+  <script defer src="src/alignment.js?v=51"></script>
+  <script defer src="src/store.js?v=51"></script>
+  <script defer src="src/app.js?v=51"></script>
 </head>
 <body class="onboarding-open">
   <!-- 引导完成前整块后台界面都是 inert：点击、键盘焦点、读屏和快捷键都不能操作它。 -->
@@ -182,18 +182,21 @@
                 <input type="range" id="strokeWidthInput" class="rb-range" min="20" max="100" step="4" value="80" aria-label="笔画粗细">
               </div>
             </details>
-            <label class="rb-toggle" for="smoothInput" title="开启/关闭防抖平滑">
-              <input type="checkbox" id="smoothInput" checked>
-              <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-smooth"></use></svg></span>
-              <span class="rb-label">防抖</span>
-            </label>
-            <details class="rb-dropdown" id="smoothStrengthDropdown">
-              <summary class="rb-dropdown-toggle" title="展开防抖幅度滑块">
-                <output class="rb-dd-value" id="smoothStrengthValue" for="smoothStrengthInput">50%</output>
-                <svg class="rb-chevron" aria-hidden="true"><use href="#ic-chevron-down"></use></svg>
+            <details class="rb-dropdown rb-smooth-dropdown" id="smoothStrengthDropdown">
+              <summary class="rb-dropdown-toggle rb-smooth-toggle" title="打开防抖设置" aria-label="防抖设置">
+                <span class="rb-smooth-top">
+                  <span class="rb-icon"><svg class="rb-svg" aria-hidden="true"><use href="#ic-smooth"></use></svg></span>
+                  <svg class="rb-chevron rb-smooth-arrow" aria-hidden="true"><use href="#ic-chevron-down"></use></svg>
+                </span>
+                <span class="rb-label">防抖</span>
               </summary>
-              <div class="rb-popover">
-                <label class="rb-pop-label" for="smoothStrengthInput">防抖幅度</label>
+              <div class="rb-popover rb-smooth-popover">
+                <label class="rb-smooth-enable" for="smoothInput">
+                  <span>启用防抖</span>
+                  <input type="checkbox" id="smoothInput" checked>
+                  <span class="rb-switch" aria-hidden="true"></span>
+                </label>
+                <label class="rb-pop-label rb-smooth-value" for="smoothStrengthInput">幅度 <output class="rb-dd-value" id="smoothStrengthValue" for="smoothStrengthInput">50%</output></label>
                 <input type="range" id="smoothStrengthInput" class="rb-range" min="0" max="90" step="5" value="50" aria-label="防抖幅度">
               </div>
             </details>
@@ -430,6 +433,38 @@
         <p class="onboard-loading-hint" id="onboardLoadingHint">加载时间较长，请稍候。</p>
         <button type="button" class="onboard-retry" id="onboardRetry" hidden>重新载入</button>
       </div>
+
+      <section class="onboarding-step welcome-step" id="onboardWelcome" aria-labelledby="onboardWelcomeTitle" aria-describedby="onboardWelcomeDesc" hidden>
+        <div class="onboard-meta">
+          <span class="onboard-brand"><span class="onboard-brand-mark" aria-hidden="true">F</span>Fluorine</span>
+          <span class="onboard-progress">欢迎</span>
+        </div>
+        <h2 id="onboardWelcomeTitle">欢迎使用 Fluorine</h2>
+        <p class="onboarding-desc" id="onboardWelcomeDesc">在浏览器内完成手写、预览与字体导出。</p>
+        <ul class="welcome-features">
+          <li>
+            <span class="welcome-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-pen"></use></svg></span>
+            <span><strong>手写录入</strong><small>在方框内书写字形，支持 Apple Pencil。</small></span>
+          </li>
+          <li>
+            <span class="welcome-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-doc"></use></svg></span>
+            <span><strong>文段排版</strong><small>导入或编辑文段，自动生成录入队列。</small></span>
+          </li>
+          <li>
+            <span class="welcome-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-export"></use></svg></span>
+            <span><strong>字体导出</strong><small>数据保存在本机，可导出 TrueType 字体。</small></span>
+          </li>
+        </ul>
+        <div class="welcome-device" role="status" aria-live="polite">
+          <div class="welcome-device-row"><span>设备</span><strong id="onboardDeviceName">检测中</strong></div>
+          <div class="welcome-device-row"><span>输入</span><strong id="onboardDeviceInput">检测中</strong></div>
+          <div class="welcome-device-row"><span>状态</span><strong id="onboardCompatibility">检测中</strong></div>
+          <p class="welcome-device-note" id="onboardDeviceNote" hidden></p>
+        </div>
+        <div class="welcome-actions">
+          <button type="button" class="welcome-start" id="onboardWelcomeStart">继续</button>
+        </div>
+      </section>
 
       <section class="onboarding-step" id="onboardStep1" aria-labelledby="onboardTitle" aria-describedby="onboardDesc" hidden>
         <div class="onboard-meta">
