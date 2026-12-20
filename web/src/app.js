@@ -2037,7 +2037,7 @@
     const c = correctionCtx;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, width, height);
-    c.fillStyle = '#fffdf8';
+    c.fillStyle = '#eef1f5';
     c.fillRect(0, 0, width, height);
 
     if (!info.glyph) {
@@ -2045,7 +2045,7 @@
       c.font = '12px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(info.target ? '写下笔画后实时预览' : '选择字符后预览', width / 2, height / 2);
+      c.fillText(info.target ? '书写后显示预览' : '选择字符后预览', width / 2, height / 2);
       return;
     }
 
@@ -2148,7 +2148,7 @@
     if (!info.glyph) {
       const message = info.target
         ? '写下笔画后实时显示字形外框与 advance（按书写原样，不自动校正）。'
-        : '选择字符并开始书写后，这里会显示字形结果。';
+        : '选择字符并书写后显示字形参数。';
       els.correctionStats.innerHTML = '<div class="empty">' + message + '</div>';
       return;
     }
@@ -3055,8 +3055,8 @@
       state.penOnly = els.penOnlyInput.checked;
       scheduleSave();
       els.writingHint.textContent = state.penOnly
-        ? '在虚线框内直接书写；在文字上横向滑动可选择要重录的选区，再用顶部「重录选区」重录。手掌接触屏幕时尽量先落笔，再放松手掌。'
-        : '已允许手指书写。在虚线框内直接书写；在文字上横向滑动可选择要重录的选区，再用顶部「重录选区」重录。';
+        ? '在框内书写；横向滑动选择需重录的字符。请先落笔，再放置手掌。'
+        : '已允许手指书写。在框内书写；横向滑动选择需重录的字符。';
     });
 
     els.exportButton.addEventListener('click', openExportPage);
@@ -3374,10 +3374,7 @@
     renderAll();
     if (hasAnyGlyph()) rebuildPreviewFont();
 
-    setStatus((restoredBase ? '已恢复底稿字体“' + importedFont.familyName + '”。' : '') +
-      (state.paragraphText.trim()
-      ? '已载入本地保存的文段和字形。'
-      : '未上传文段：已载入医学常用字表（数字、字母 + 1000 个人卫版医学教材常用字按频率排序）。打开或粘贴文段可替换它。'));
+    setStatus(restoredBase ? '底稿字体已恢复。' : '');
 
     showOnboardStep(1);
     saveStateNow();

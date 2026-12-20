@@ -10,30 +10,30 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Fluorine">
-  <link rel="manifest" href="manifest.webmanifest?v=45">
+  <link rel="manifest" href="manifest.webmanifest?v=48">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <title>Fluorine Web · 用手写生成字体</title>
-  <link rel="stylesheet" href="styles.css?v=45">
+  <link rel="stylesheet" href="styles.css?v=48">
   <!--
     关键脚本提前用 defer 下载执行：页面可以先画出遮罩和“正在载入”提示，
     不再等全部脚本（含 pdf.js 等大文件）就绪后才显示引导，慢网下也不会露出可操作的后台。
   -->
-  <script defer src="src/models.js?v=45"></script>
-  <script defer src="src/charset.js?v=45"></script>
-  <script defer src="src/presets.js?v=45"></script>
-  <script defer src="src/geometry.js?v=45"></script>
-  <script defer src="src/normalizer.js?v=45"></script>
-  <script defer src="src/font-builder.js?v=45"></script>
-  <script defer src="vendor/pdf.min.js?v=45"></script>
-  <script defer src="vendor/pdf.worker.min.js?v=45"></script>
-  <script defer src="src/docx.js?v=45"></script>
-  <script defer src="vendor/opentype.min.js?v=45"></script>
-  <script defer src="src/imported-font.js?v=45"></script>
-  <script defer src="src/notebook.js?v=45"></script>
-  <script defer src="src/alignment.js?v=45"></script>
-  <script defer src="src/store.js?v=45"></script>
-  <script defer src="src/app.js?v=45"></script>
+  <script defer src="src/models.js?v=48"></script>
+  <script defer src="src/charset.js?v=48"></script>
+  <script defer src="src/presets.js?v=48"></script>
+  <script defer src="src/geometry.js?v=48"></script>
+  <script defer src="src/normalizer.js?v=48"></script>
+  <script defer src="src/font-builder.js?v=48"></script>
+  <script defer src="vendor/pdf.min.js?v=48"></script>
+  <script defer src="vendor/pdf.worker.min.js?v=48"></script>
+  <script defer src="src/docx.js?v=48"></script>
+  <script defer src="vendor/opentype.min.js?v=48"></script>
+  <script defer src="src/imported-font.js?v=48"></script>
+  <script defer src="src/notebook.js?v=48"></script>
+  <script defer src="src/alignment.js?v=48"></script>
+  <script defer src="src/store.js?v=48"></script>
+  <script defer src="src/app.js?v=48"></script>
 </head>
 <body class="onboarding-open">
   <!-- 引导完成前整块后台界面都是 inert：点击、键盘焦点、读屏和快捷键都不能操作它。 -->
@@ -245,7 +245,7 @@
         <div><span>hover / buttons</span><strong id="diagHover">—</strong></div>
         <div><span>touchType</span><strong id="diagTouchType">—</strong></div>
       </div>
-      <p class="diagnostics-note">在方框中写字即可看到实时数值。USB-C 版 Apple Pencil 没有压感，pressure 会保持固定值。</p>
+      <p class="diagnostics-note">书写时显示实时数值。USB-C 版 Apple Pencil 不支持压感，pressure 数值恒定。</p>
     </div>
   </header>
 
@@ -254,13 +254,13 @@
       <div class="editor-head">
         <div>
           <p class="eyebrow">录入区</p>
-          <h1 id="paragraphHeading">今天写点什么</h1>
+          <h1 id="paragraphHeading">字形录入</h1>
         </div>
-        <span class="editor-tip">在文字上横向滑动可框选要重录的选区</span>
+        <span class="editor-tip">横向滑动选择需重录的字符</span>
       </div>
 
       <div class="preview-label">
-        <span>段落预览 · 手写区</span>
+        <span>文段预览</span>
         <span class="preview-label-right">
           <span class="selection-hint" id="selectionHint" hidden></span>
           <span class="preview-legend"><i class="legend-recorded"></i>已录入 <i class="legend-missing"></i>待录入</span>
@@ -300,10 +300,10 @@
         <div id="paragraphPreviewText" class="preview-text"></div>
         <div class="baseline-rule" id="baselineRule" aria-hidden="true"></div>
         <canvas id="writingCanvas" class="writing-canvas" aria-label="在预览中的方框内书写"></canvas>
-        <div class="canvas-badge" id="lastPointerBadge">等待笔迹</div>
+        <div class="canvas-badge" id="lastPointerBadge">等待书写</div>
       </div>
 
-      <p class="writing-hint" id="writingHint">在虚线框内直接书写；在文字上横向滑动可选择要重录的选区，再用顶部「重录选区」重录。手掌接触屏幕时尽量先落笔，再放松手掌。</p>
+      <p class="writing-hint" id="writingHint">在框内书写；横向滑动选择需重录的字符。请先落笔，再放置手掌。</p>
 
       <div class="panel-footer">
         <span id="statusLine" class="status-line" role="status"></span>
@@ -328,7 +328,7 @@
           <canvas id="correctionCanvas" class="correction-canvas"></canvas>
         </div>
         <div id="correctionStats" class="correction-stats">
-          <div class="empty">选择字符并开始书写后，这里会显示字形结果。</div>
+          <div class="empty">选择字符并书写后显示字形参数。</div>
         </div>
       </section>
 
@@ -363,10 +363,10 @@
         <h3>中英文预览</h3>
         <div class="export-preview" id="exportPreviewEn"></div>
         <div class="export-preview" id="exportPreviewZh"></div>
-        <p class="export-hint">已录入的字用你的手写体；缺字按上面选择的方案显示（“手写体”需先选择 TTF）。</p>
+        <p class="export-hint">已录入字形使用手写体；缺字按上述方案显示（“手写体”需先选择 TTF）。</p>
       </div>
       <div class="export-section export-note">
-        <p>加粗版打包：技术上可另建一套加粗 face（按更粗的笔画半径生成），用 TrueType Collection（.ttc）把 Regular 与 Bold 放进同一个字体文件；下次打开需解析 TTC 的多个 face 才能识别加粗版（当前导入器只读取单个 face，导出也仅 Regular）。</p>
+        <p>当前仅导出 Regular。加粗版需另行生成 Bold face，并以 TTC 合并；导入器暂不解析多个 face。</p>
       </div>
       <div class="export-actions">
         <button type="button" class="button button-primary" id="exportConfirmButton">下载 TTF</button>
@@ -390,11 +390,11 @@
           <div class="doc-preset-grid">
             <button type="button" class="doc-preset" id="docPresetDefault">
               <span class="doc-preset-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.2 5.1 7.8 4.5 4.5 4.7v12.6c3.3-.2 5.7.4 7.5 1.8 1.8-1.4 4.2-2 7.5-1.8V4.7c-3.3-.2-5.7.4-7.5 1.8z"/><path d="M12 6.5V19"/><path d="M8.2 9.6v3M6.7 11.1h3"/></svg></span>
-              <span class="doc-preset-copy"><strong>医学常用字表</strong><small>1000个人卫版医学教材常用字按频率排序</small></span>
+              <span class="doc-preset-copy"><strong>医学常用字表</strong><small>1000 个人卫版医学教材常用字 · 按频率排序</small></span>
             </button>
             <button type="button" class="doc-preset" id="docPresetDrugs">
               <span class="doc-preset-icon doc-preset-icon-warm" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><rect x="3" y="8.5" width="18" height="7" rx="3.5"/><path d="M12 8.5v7"/></g></svg></span>
-              <span class="doc-preset-copy"><strong>药理学名词表</strong><small>涵盖药理学教材所有药物</small></span>
+              <span class="doc-preset-copy"><strong>药理学名词表</strong><small>药理学教材药物名词</small></span>
             </button>
           </div>
         </section>
@@ -402,13 +402,13 @@
           <div class="doc-section-head"><h3>从文件打开</h3><span>TXT / MD / DOCX / PDF</span></div>
           <button type="button" class="doc-file-button" id="docChooseFileButton">
             <span class="doc-preset-icon doc-preset-icon-neutral" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/><path d="M5 14v5.5h14V14"/></svg></span>
-            <span class="doc-preset-copy"><strong>重新选择文件作为文段</strong><small>文件内容会替换当前文段，已录入的字形会保留。</small></span>
+            <span class="doc-preset-copy"><strong>从文件导入</strong><small>替换当前文段，保留已录入字形。</small></span>
           </button>
         </section>
         <section class="doc-section">
           <div class="doc-section-head"><h3>编辑当前文段</h3><span id="docTextInfo"></span></div>
-          <textarea id="paragraphInput" class="paragraph-input doc-textarea" rows="6" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="在这里粘贴或输入文段，也可以从上方选择预设或文件。&#10;录入队列按字符在文段中首次出现的顺序生成。"></textarea>
-          <p class="doc-edit-hint">可以直接修改或粘贴文字；改动会立即同步到录入区和待录入顺序。</p>
+          <textarea id="paragraphInput" class="paragraph-input doc-textarea" rows="6" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="粘贴或输入文段。&#10;队列按字符首次出现顺序生成。"></textarea>
+          <p class="doc-edit-hint">修改后同步至预览与录入队列。</p>
         </section>
       </div>
       <div class="doc-actions">
@@ -430,8 +430,8 @@
     <div class="onboarding-card" id="onboardCard" role="dialog" aria-modal="true" aria-label="Fluorine 启动引导" tabindex="-1">
       <div class="onboard-loading" id="onboardLoading" role="status" aria-live="polite">
         <span class="onboard-loading-mark" id="onboardLoadingMark" aria-hidden="true"><span class="onboard-spinner"></span></span>
-        <p class="onboard-loading-title" id="onboardLoadingTitle">正在准备你的字体工作台…</p>
-        <p class="onboard-loading-hint" id="onboardLoadingHint">页面加载较慢时请稍候，马上就好。</p>
+        <p class="onboard-loading-title" id="onboardLoadingTitle">正在载入工作区…</p>
+        <p class="onboard-loading-hint" id="onboardLoadingHint">加载时间较长，请稍候。</p>
         <button type="button" class="onboard-retry" id="onboardRetry" hidden>重新载入</button>
       </div>
 
@@ -440,8 +440,8 @@
           <span class="onboard-brand"><span class="onboard-brand-mark" aria-hidden="true">F</span>Fluorine</span>
           <span class="onboard-progress">第 1 步 / 共 2 步</span>
         </div>
-        <h2 id="onboardTitle">打算如何开始？</h2>
-        <p class="onboarding-desc" id="onboardDesc">选一种方式，继续写出属于你的手写字体。</p>
+        <h2 id="onboardTitle">选择开始方式</h2>
+        <p class="onboarding-desc" id="onboardDesc">选择一种方式开始录入。</p>
         <div class="onboard-options">
           <button type="button" class="onboard-btn onboard-primary" id="onboardContinue" hidden>
             <span class="onboard-icon onboard-icon-resume" aria-hidden="true">
@@ -453,7 +453,7 @@
             </span>
             <span class="onboard-copy">
               <span class="onboard-label">读缓存</span>
-              <span class="onboard-hint">继续上次的工作。</span>
+              <span class="onboard-hint">恢复上次进度。</span>
             </span>
             <span class="onboard-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 5.5l6.5 6.5-6.5 6.5"/></svg></span>
           </button>
@@ -467,7 +467,7 @@
             </span>
             <span class="onboard-copy">
               <span class="onboard-label">从头开始</span>
-              <span class="onboard-hint">开始从头录入一个新的字体</span>
+              <span class="onboard-hint">新建字体并从头录入</span>
             </span>
             <span class="onboard-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 5.5l6.5 6.5-6.5 6.5"/></svg></span>
           </button>
@@ -481,7 +481,7 @@
             </span>
             <span class="onboard-copy">
               <span class="onboard-label">打开 TTF</span>
-              <span class="onboard-hint">打开我的.ttf文件继续录入</span>
+              <span class="onboard-hint">打开 TTF 文件，继续录入</span>
             </span>
             <span class="onboard-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 5.5l6.5 6.5-6.5 6.5"/></svg></span>
           </button>
@@ -493,8 +493,8 @@
           <span class="onboard-brand"><span class="onboard-brand-mark" aria-hidden="true">F</span>Fluorine</span>
           <span class="onboard-progress">第 2 步 / 共 2 步</span>
         </div>
-        <h2 id="onboardStep2Title">你打算以什么顺序录入？</h2>
-        <p class="onboarding-desc" id="onboardStep2Desc">选一套字表或名词表，也可以直接打开自己的文稿。</p>
+        <h2 id="onboardStep2Title">选择录入顺序</h2>
+        <p class="onboarding-desc" id="onboardStep2Desc">选择预设字表、名词表，或打开自有文稿。</p>
         <div class="onboard-options">
           <button type="button" class="onboard-btn onboard-primary" id="onboardDefault">
             <span class="onboard-icon onboard-icon-medical" aria-hidden="true">
@@ -506,7 +506,7 @@
             </span>
             <span class="onboard-copy">
               <span class="onboard-label">医学常用字表</span>
-              <span class="onboard-hint">1000个人卫版医学教材常用字按频率排序</span>
+              <span class="onboard-hint">1000 个人卫版医学教材常用字 · 按频率排序</span>
             </span>
             <span class="onboard-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 5.5l6.5 6.5-6.5 6.5"/></svg></span>
           </button>
@@ -521,7 +521,7 @@
             </span>
             <span class="onboard-copy">
               <span class="onboard-label">药理学名词表</span>
-              <span class="onboard-hint">涵盖药理学教材所有药物</span>
+              <span class="onboard-hint">药理学教材药物名词</span>
             </span>
             <span class="onboard-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 5.5l6.5 6.5-6.5 6.5"/></svg></span>
           </button>
@@ -537,7 +537,7 @@
             </span>
             <span class="onboard-copy">
               <span class="onboard-label">自定义文稿</span>
-              <span class="onboard-hint">打开我的文稿，按照文稿的顺序</span>
+              <span class="onboard-hint">按文稿字符顺序录入</span>
             </span>
             <span class="onboard-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 5.5l6.5 6.5-6.5 6.5"/></svg></span>
           </button>

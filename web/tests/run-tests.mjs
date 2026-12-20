@@ -312,9 +312,9 @@ require(legacyRoundtrip.glyphs.a.strokes[0].points[0].time === 123, 'store expan
 
 // Refactored office-style UI: required labels, dialog and ribbon controls.
 const indexHtml = fs.readFileSync(path.join(root, 'web', 'index.html'), 'utf8');
-for (const text of ['打算如何开始？', '你打算以什么顺序录入？', '开始从头录入一个新的字体',
-  '打开我的.ttf文件继续录入', '1000个人卫版医学教材常用字按频率排序', '涵盖药理学教材所有药物',
-  '打开我的文稿，按照文稿的顺序']) {
+for (const text of ['选择开始方式', '选择录入顺序', '新建字体并从头录入',
+  '打开 TTF 文件，继续录入', '1000 个人卫版医学教材常用字 · 按频率排序', '药理学教材药物名词',
+  '按文稿字符顺序录入']) {
   require(indexHtml.includes(text), `onboarding copy is present: ${text}`);
 }
 for (const id of ['confirmButton', 'alignCurrentButton', 'alignAllButton',

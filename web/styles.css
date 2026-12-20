@@ -3065,3 +3065,739 @@ body.onboarding-open {
 .ribbon-strip {
   flex-wrap: nowrap;
 }
+
+/* ==========================================================================
+   Unified light, rounded, flat interface
+   ========================================================================== */
+
+:root {
+  --ui-page: #eef0f4;
+  --ui-surface: #fafbfd;
+  --ui-field: #eef0f4;
+  --ui-control: #eef0f4;
+  --ui-control-hover: #e4e7f2;
+  --ui-control-press: #dde1f5;
+  --ui-line: #dfe2e9;
+  --ui-text: #20222b;
+  --ui-muted: #6e727e;
+  --ui-focus: #7e83d9;
+}
+
+html {
+  background: var(--ui-page);
+}
+
+body {
+  background: var(--ui-page);
+  color: var(--ui-text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+    "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+}
+
+.officebar {
+  background: var(--ui-page);
+  border-bottom: 0;
+  box-shadow: none;
+}
+
+.titlebar {
+  background: transparent;
+  padding: 10px 20px 4px;
+  gap: 4px 12px;
+}
+
+.ribbon-strip {
+  background: transparent;
+  padding: 2px 14px 8px;
+}
+
+.brand-mark,
+.titlebar .brand-mark,
+.onboard-brand-mark,
+.onboard-loading-mark {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: none;
+}
+
+.titlebar .brand-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.doc-chip {
+  background: #e8eaf2;
+  color: var(--ui-text);
+  font-weight: 500;
+}
+
+.titlebar-meta .recorded-stat {
+  color: var(--ui-muted);
+}
+
+.ribbon-group-title {
+  color: var(--ui-muted);
+  font-weight: 500;
+}
+
+.ribbon-divider,
+.rb-mini-divider {
+  background: var(--ui-line);
+}
+
+/* Controls: borderless light-grey pills with a colour-only hover state. */
+.rb-btn,
+.rb-icon-btn,
+.rb-dropdown-toggle,
+.rb-toggle,
+.rb-tools-line .rb-icon-btn,
+.rb-tools-line .rb-dropdown-toggle,
+.rb-diag-btn,
+.rb-compact,
+.ft-btn,
+.queue-chip,
+.doc-preset,
+.doc-file-button,
+.onboard-btn,
+.onboard-retry,
+.doc-done,
+.button,
+.export-actions .button,
+.export-fill-row .button,
+.more-toggle {
+  border: 0;
+  box-shadow: none;
+  background-color: var(--ui-control);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.rb-btn:hover,
+.rb-icon-btn:hover,
+.rb-dropdown-toggle:hover,
+.rb-toggle:hover,
+.rb-tools-line .rb-icon-btn:hover,
+.rb-tools-line .rb-dropdown-toggle:hover,
+.rb-diag-btn:hover,
+.rb-compact:hover,
+.ft-btn:hover,
+.queue-chip:hover,
+.doc-preset:hover,
+.doc-file-button:hover,
+.onboard-btn:hover,
+.onboard-retry:hover,
+.doc-done:hover,
+.button:hover,
+.export-actions .button:hover,
+.export-fill-row .button:hover,
+.more-toggle:hover,
+.more-menu[open] .more-toggle {
+  border-color: transparent;
+  background-color: var(--ui-control-hover);
+  color: var(--accent-strong);
+  box-shadow: none;
+}
+
+.rb-btn:active,
+.rb-icon-btn:active,
+.rb-dropdown-toggle:active,
+.rb-toggle:active,
+.ft-btn:active,
+.queue-chip:active,
+.doc-preset:active,
+.doc-file-button:active,
+.onboard-btn:active,
+.doc-done:active,
+.button:active,
+.more-toggle:active,
+.more-menu[open] .more-toggle {
+  background-color: var(--ui-control-press);
+  color: var(--accent-strong);
+  transform: none;
+}
+
+.rb-dropdown[open] .rb-dropdown-toggle {
+  border-color: transparent;
+  background-color: var(--ui-control-press);
+  color: var(--accent-strong);
+  box-shadow: none;
+}
+
+.rb-btn:disabled,
+.rb-icon-btn:disabled,
+.rb-dropdown-toggle:disabled,
+.ft-btn:disabled,
+.onboard-btn:disabled,
+.onboard-retry:disabled,
+.doc-done:disabled,
+.button:disabled {
+  background-color: var(--ui-control);
+  color: var(--ui-muted);
+  opacity: 0.42;
+}
+
+.rb-primary {
+  background-color: #e8eaf9;
+  color: var(--accent-strong);
+}
+
+.rb-primary .rb-icon {
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.rb-primary:hover {
+  border-color: transparent;
+  background-color: #dde1f6;
+}
+
+.rb-danger {
+  background-color: #f1edea;
+  color: #80503a;
+}
+
+.rb-danger:hover {
+  background-color: #eee1d8;
+  color: #80503a;
+}
+
+.rb-btn.has-selection {
+  border: 0;
+  background-color: #e0e4f7;
+  color: var(--accent-strong);
+}
+
+.rb-badge {
+  background: var(--accent);
+  color: #fff;
+}
+
+.rb-toggle input:checked ~ .rb-icon {
+  background: transparent;
+  color: var(--accent-strong);
+}
+
+.rb-toggle:has(input:checked) {
+  background-color: #e3e6f7;
+  color: var(--accent-strong);
+}
+
+.rb-toggle:hover {
+  background-color: var(--ui-control-hover);
+  color: var(--accent-strong);
+}
+
+.rb-toggle:has(input:checked):hover {
+  background-color: #dbdff3;
+}
+
+.rb-toggle:focus-within,
+.rb-toggle:hover {
+  outline: none;
+}
+
+.rb-toggle:has(input:focus-visible) {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.rb-btn:focus-visible,
+.rb-icon-btn:focus-visible,
+.rb-dropdown-toggle:focus-visible,
+.rb-toggle:has(input:focus-visible),
+.ft-btn:focus-visible,
+.queue-chip:focus-visible,
+.doc-preset:focus-visible,
+.doc-file-button:focus-visible,
+.onboard-btn:focus-visible,
+.doc-done:focus-visible,
+.button:focus-visible,
+.more-toggle:focus-visible,
+.dialog-close:focus-visible,
+.export-close:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.rb-range {
+  accent-color: var(--accent);
+}
+
+/* Text buttons: no fill, colour-only interaction. */
+.ribbon-overflow-tab,
+.ribbon-overflow-back,
+.menu-item,
+.dialog-close,
+.export-close {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ui-muted);
+}
+
+.ribbon-overflow-tab:hover,
+.ribbon-overflow-back:hover,
+.menu-item:hover,
+.dialog-close:hover,
+.export-close:hover {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent-strong);
+  box-shadow: none;
+}
+
+.ribbon-overflow-tab.is-active {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.menu-item:active,
+.dialog-close:active,
+.export-close:active {
+  background: transparent;
+  color: var(--accent-strong);
+}
+
+.dialog-close,
+.export-close {
+  border-radius: 10px;
+  font-size: 16px;
+}
+
+/* Floating menus and frames */
+.more-panel,
+.rb-popover,
+.diagnostics-popover {
+  border: 0;
+  border-radius: 20px;
+  background: var(--ui-surface);
+  box-shadow: 0 18px 42px rgba(35, 38, 52, 0.13);
+}
+
+.more-panel {
+  padding: 10px;
+  gap: 2px;
+}
+
+.menu-item {
+  border-radius: 12px;
+  padding: 7px 10px;
+}
+
+.rb-popover {
+  padding: 16px;
+  width: 210px;
+}
+
+.rb-pop-label {
+  margin-bottom: 10px;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+
+.float-toolbar {
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 7px;
+  background: #f6f7fa;
+  box-shadow: 0 8px 22px rgba(25, 27, 38, 0.1);
+}
+
+.ft-btn {
+  border-radius: 14px;
+}
+
+.ft-btn.ft-primary {
+  background-color: #e4e6fa;
+  color: var(--accent-strong);
+}
+
+.ft-btn.ft-primary:hover {
+  background-color: #d9ddf3;
+}
+
+.ft-sep {
+  background: var(--ui-line);
+}
+
+/* Frames: borderless light panels with generous padding and hairline dividers. */
+.panel {
+  border: 0;
+  border-radius: 28px;
+  background: var(--ui-surface);
+  box-shadow: none;
+  padding: 24px;
+}
+
+.editor-panel {
+  padding: 26px 28px 16px;
+  border-radius: 30px;
+}
+
+.side-card,
+.sidebar .correction-panel {
+  border: 0;
+  border-radius: 26px;
+  background: var(--ui-surface);
+  box-shadow: none;
+  padding: 20px;
+}
+
+.editor-head {
+  align-items: center;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.editor-head h1 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.editor-tip {
+  color: var(--ui-muted);
+}
+
+.editor-panel .writing-hint {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ui-line);
+  color: var(--ui-muted);
+}
+
+.editor-panel .panel-footer {
+  margin-top: 6px;
+}
+
+.correction-heading,
+.queue-card .queue-heading {
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--ui-line);
+  color: var(--ui-muted);
+}
+
+.correction-canvas-wrap {
+  border: 0;
+  border-radius: 18px;
+  background: var(--ui-field);
+}
+
+.queue-card .queue-chips {
+  max-height: min(38vh, 330px);
+}
+
+.queue-chip {
+  border-radius: 12px;
+  color: var(--ui-text);
+}
+
+.queue-chip.is-current {
+  border: 0;
+  background: #e4e7f8;
+  color: var(--accent-strong);
+}
+
+.queue-chip.is-recorded {
+  border: 0;
+  background: #e8f0ea;
+  color: var(--success);
+}
+
+/* Fields */
+.paragraph-input,
+.doc-textarea {
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background: var(--ui-field);
+  color: var(--ui-text);
+  padding: 16px 18px;
+  outline: none;
+  box-shadow: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.paragraph-input::placeholder,
+.doc-textarea::placeholder {
+  color: #9297a4;
+}
+
+.paragraph-input:hover,
+.doc-textarea:hover {
+  border-color: #c6cae8;
+  background: #f2f4f8;
+}
+
+.paragraph-input:focus,
+.doc-textarea:focus {
+  border-color: var(--ui-focus);
+  background: #fbfbfe;
+  box-shadow: none;
+}
+
+.export-preview {
+  border: 0;
+  border-radius: 18px;
+  background: var(--ui-field);
+  padding: 16px 18px;
+}
+
+/* Dialogs: centred light sheets with blurred background and no border. */
+.onboarding,
+.doc-dialog,
+.export-page {
+  background: rgba(230, 233, 242, 0.64);
+  backdrop-filter: blur(18px) saturate(1.08);
+  -webkit-backdrop-filter: blur(18px) saturate(1.08);
+}
+
+.onboarding-card,
+.doc-card,
+.export-card {
+  border: 0;
+  border-radius: 30px;
+  background: var(--ui-surface);
+  box-shadow: 0 34px 90px rgba(32, 35, 50, 0.18);
+}
+
+.onboarding-card {
+  padding: 28px;
+}
+
+.doc-card {
+  padding: 28px 30px;
+}
+
+.export-card {
+  padding: 26px 28px;
+}
+
+.doc-head,
+.export-head {
+  align-items: center;
+}
+
+.onboarding-step h2,
+.doc-head h2,
+.export-head h2 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.onboarding-desc,
+.doc-edit-hint,
+.doc-preset-copy small,
+.export-hint,
+.export-note p {
+  color: var(--ui-muted);
+}
+
+.onboard-btn {
+  border-radius: 20px;
+  padding: 14px 16px;
+}
+
+.onboard-btn.onboard-primary {
+  border: 0;
+  background: #e6e9f8;
+}
+
+.onboard-btn.onboard-primary:hover {
+  border-color: transparent;
+  background: #dde2f5;
+}
+
+.onboard-icon,
+.onboard-icon-resume,
+.onboard-icon-fresh,
+.onboard-icon-font,
+.onboard-icon-doc,
+.onboard-icon-medical,
+.onboard-icon-drugs,
+.doc-preset-icon,
+.doc-preset-icon-warm,
+.doc-preset-icon-neutral {
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.doc-section {
+  margin-top: 0;
+  padding: 18px 0;
+  border-top: 1px solid var(--ui-line);
+}
+
+.doc-actions {
+  margin-top: 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--ui-line);
+}
+
+.export-section {
+  margin-top: 0;
+  padding: 18px 0;
+  border-top: 1px solid var(--ui-line);
+}
+
+.doc-preset,
+.doc-file-button {
+  border-radius: 20px;
+  padding: 14px;
+}
+
+.doc-preset.is-active {
+  border: 0;
+  background: #e4e8f8;
+}
+
+.doc-preset:hover,
+.doc-file-button:hover {
+  background: var(--ui-control-hover);
+}
+
+.doc-done {
+  border-radius: 16px;
+  min-height: 40px;
+  padding: 9px 26px;
+  background: #e5e8f8;
+  color: var(--accent-strong);
+}
+
+.doc-done:hover {
+  background: #dce1f5;
+}
+
+.export-actions .button,
+.export-fill-row .button {
+  border-radius: 16px;
+  min-height: 40px;
+  padding: 9px 16px;
+}
+
+.export-actions .button-primary {
+  border: 0;
+  background: #e5e8f8;
+  color: var(--accent-strong);
+}
+
+.export-actions .button-primary:hover {
+  background: #dce1f5;
+}
+
+.diagnostics {
+  border: 0;
+  border-radius: 24px;
+  background: var(--ui-surface);
+  box-shadow: 0 18px 42px rgba(35, 38, 52, 0.13);
+  padding: 18px;
+}
+
+.diagnostics-popover {
+  right: 16px;
+}
+
+.toast {
+  border-radius: 18px;
+  background: #2d303a;
+  box-shadow: none;
+}
+
+.target-character {
+  font-family: inherit;
+}
+
+@media (max-width: 900px) {
+  .titlebar {
+    padding: 8px 14px 4px;
+  }
+
+  .ribbon-strip {
+    padding: 2px 10px 8px;
+  }
+
+  .panel,
+  .editor-panel {
+    padding: 20px;
+    border-radius: 26px;
+  }
+
+  .side-card,
+  .sidebar .correction-panel {
+    padding: 18px;
+    border-radius: 24px;
+  }
+
+  .onboarding-card,
+  .doc-card,
+  .export-card {
+    padding: 24px;
+    border-radius: 26px;
+  }
+}
+
+@media (max-width: 560px) {
+  .onboarding-card,
+  .doc-card,
+  .export-card {
+    padding: 20px;
+    border-radius: 24px;
+  }
+
+  .panel,
+  .editor-panel {
+    padding: 18px;
+    border-radius: 24px;
+  }
+}
+
+/* Final pass: stronger but still light control fill and larger button radii. */
+:root {
+  --ui-page: #eff1f5;
+  --ui-surface: #fbfcfe;
+  --ui-field: #eef1f5;
+  --ui-control: #e4e7ee;
+  --ui-control-hover: #d8dcee;
+  --ui-control-press: #ced4ef;
+}
+
+.ribbon-strip .rb-btn,
+.ribbon-strip .rb-btn.rb-compact,
+.ribbon-strip .rb-align-btn {
+  border-radius: 14px;
+}
+
+.ribbon-strip .rb-icon-btn,
+.rb-icon-grid .rb-icon-btn,
+.ribbon-strip .rb-tools-line .rb-icon-btn {
+  border-radius: 10px;
+}
+
+.ribbon-strip .rb-dropdown-toggle,
+.ribbon-strip .rb-tools-line .rb-dropdown-toggle {
+  border-radius: 11px;
+}
+
+.rb-toggle {
+  border-radius: 12px;
+}
+
+.more-toggle {
+  border-radius: 11px;
+}
+
+.paragraph-preview {
+  border: 0;
+  border-radius: 22px;
+  background: var(--ui-field);
+}
+
+.correction-canvas-wrap {
+  background: var(--ui-field);
+}
