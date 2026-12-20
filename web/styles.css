@@ -4403,3 +4403,41 @@ body {
 .rb-tool-unit .rb-tool-caption {
   margin-top: 6px;
 }
+
+/* 字号 / 笔画粗细: two compact rows; big tool buttons stay to the right. */
+.ribbon-strip .rb-tools-left {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ribbon-strip .rb-tool-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ribbon-strip .rb-tools-left .rb-icon-btn {
+  width: 29px;
+  height: 27px;
+  border-radius: 9px;
+}
+
+.ribbon-strip .rb-tools-left .rb-icon-btn .rb-svg {
+  width: 19px;
+  height: 19px;
+}
+
+.ribbon-strip .rb-tools-left .rb-dropdown-toggle {
+  min-height: 27px;
+  padding: 3px 6px;
+  border-radius: 10px;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.ribbon-strip .rb-tools-left .rb-chevron {
+  width: 10px;
+  height: 10px;
+}
