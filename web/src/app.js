@@ -650,17 +650,6 @@
         if (glyph) result[ch] = glyph;
       }
     }
-    // The cached base preview face still contains every imported glyph. A
-    // blank override masks a single deleted base glyph in the dynamic face,
-    // which sits above the base face in the preview font stack.
-    for (const ch of Object.keys(state.removedBaseGlyphs || {})) {
-      if (!state.removedBaseGlyphs[ch]) continue;
-      const record = state.glyphs[ch];
-      if (record && record.strokes && record.strokes.length) continue;
-      const glyph = importedFont.glyph(ch);
-      if (!glyph) continue;
-      result[ch] = { character: ch, contours: [], advanceWidth: glyph.advanceWidth };
-    }
     return result;
   }
 
@@ -889,8 +878,12 @@
       const record = state.glyphs[character];
       const ownRecorded = Boolean(record && record.strokes && record.strokes.length);
       const recorded = ownRecorded || hasBaseGlyph(character);
-      if (!recorded) span.classList.add('missing');
-      else if (!ownRecorded) span.classList.add('base-only');
+      if (!recorded) {
+        span.classList.add('missing');
+        // A deleted base glyph must bypass both preview faces so the normal
+        // missing-character fallback (system default glyph) is shown.
+        if (isBaseGlyphRemoved(character)) span.style.fontFamily = PREVIEW_FALLBACK_FONT;
+      } else if (!ownRecorded) span.classList.add('base-only');
       const isTarget = position === editIndex && codePoint <= 0xffff;
       if (isTarget) {
         span.classList.add('is-target');
