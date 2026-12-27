@@ -57,11 +57,14 @@
     });
   }
 
-  function idbPut(value, key) {
+  function idbPut(value, key, clearBase) {
     return openDB().then(function (db) {
       return new Promise(function (resolve, reject) {
         const tx = db.transaction(STORE, 'readwrite');
-        tx.objectStore(STORE).put(value, key || KEY);
+        const store = tx.objectStore(STORE);
+        store.put(value, key || KEY);
+        // A fresh workspace and removal of its old base must commit together.
+        if (clearBase) store.delete(IMPORTED_FONT_KEY);
         tx.oncomplete = function () { resolve(); };
         tx.onerror = function () { reject(tx.error); };
         tx.onabort = function () { reject(tx.error); };
@@ -265,7 +268,7 @@
   let saveSequence = 0;
   let lastWrittenSequence = 0;
 
-  function save(state) {
+  function save(state, { clearBase = false } = {}) {
     const data = compact(state);
     const sequence = ++saveSequence;
     const run = saveChain.then(async function () {
@@ -277,11 +280,13 @@
         return { ok: true, skipped: true };
       }
       try {
-        await idbPut(wrapped);
+        await idbPut(wrapped, KEY, clearBase);
         lastWrittenSequence = sequence;
         try { global.localStorage.removeItem(LEGACY_KEY); } catch (error) { /* ignore */ }
         return { ok: true, backend: 'indexeddb' };
       } catch (error) {
+        // A fallback snapshot cannot supersede an existing IndexedDB workspace.
+        if (clearBase && await openDB().catch(() => null)) return { ok: false, error };
         try {
           global.localStorage.setItem(LEGACY_KEY, JSON.stringify(wrapped));
           lastWrittenSequence = sequence;

@@ -133,6 +133,7 @@
     previewFontSizeValue: document.getElementById('previewFontSizeValue'),
     floatToolbar: document.getElementById('floatToolbar'),
     writingCoach: document.getElementById('writingCoach'),
+    alignDraftButton: document.getElementById('alignDraftButton'),
     writingCoachText: document.getElementById('writingCoachText'),
     ftConfirm: document.getElementById('ftConfirm'),
     ftUndo: document.getElementById('ftUndo'),
@@ -162,9 +163,6 @@
     onboarding: document.getElementById('onboarding'),
     onboardWelcome: document.getElementById('onboardWelcome'),
     onboardWelcomeStart: document.getElementById('onboardWelcomeStart'),
-    onboardDeviceName: document.getElementById('onboardDeviceName'),
-    onboardDeviceInput: document.getElementById('onboardDeviceInput'),
-    onboardCompatibility: document.getElementById('onboardCompatibility'),
     onboardDeviceNote: document.getElementById('onboardDeviceNote'),
     onboardStep1: document.getElementById('onboardStep1'),
     onboardStep2: document.getElementById('onboardStep2'),
@@ -259,6 +257,7 @@
   // Shared by the slider and the ribbon's 细/粗 buttons.
   function updateStrokeWidth(value) {
     state.strokeWidth = clampStrokeWidth(value);
+    if (draftStrokes.length) scheduleDraftCheck();
     els.strokeWidthInput.value = String(state.strokeWidth);
     els.strokeWidthValue.textContent = String(state.strokeWidth);
     scheduleRibbonOverflow();
@@ -376,6 +375,8 @@
   let sessionCursor = 0;
   let sessionIsRerecord = false;
 
+  let draftCheckTimer = null;
+  let draftDrift = '';
   let draftStrokes = [];
   let currentStroke = null;
   let smoothLast = null;
@@ -403,17 +404,28 @@
   let toastTimer = null;
   let correctionFrame = null;
 
-  function toast(message, isError) {
+  function toast(message, isError, durationMs = 2600) {
     els.toast.textContent = message;
     els.toast.classList.add('is-visible');
     els.toast.classList.toggle('is-error', Boolean(isError));
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
       els.toast.classList.remove('is-visible');
-    }, 2600);
+    }, durationMs);
+  }
+
+  // Animate only meaningful changes, never the canvas that receives pen input.
+  function revealChange(element) {
+    if (!element.animate || !els.onboarding.hidden ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    element.animate([
+      { opacity: 0.45, translate: '0 5px' },
+      { opacity: 1, translate: '0 0' },
+    ], { duration: 220, easing: 'cubic-bezier(.2,.8,.25,1)' });
   }
 
   function setStatus(message) {
+    if (message && message !== els.statusLine.textContent) revealChange(els.statusLine);
     els.statusLine.textContent = message || '';
   }
 
@@ -445,43 +457,21 @@
     if (!importedFont) return null;
     const glyph = importedFont.glyph(character);
     if (!glyph) return null;
-    const adjust = F.NotebookMetrics.clampAdjust(state.importedAdjust && state.importedAdjust[character]);
-    if (adjust.dx === 0 && adjust.dy === 0 && adjust.scale === 1 && !adjust.trailing) return glyph;
-    const bounds = F.NotebookMetrics.boundsOfContours(glyph.contours);
-    const centerX = (bounds.minX + bounds.maxX) / 2;
-    const contours = glyph.contours.map(function (contour) {
-      return contour.map(function (point) {
-        const t = F.NotebookMetrics.transformPoint(point, centerX, adjust);
-        return { x: t.x, y: t.y };
-      });
-    });
-    const advance = Math.max(F.MIN_ADVANCE_WIDTH || 200, Math.min(4000,
-      Math.round(glyph.advanceWidth * adjust.scale + adjust.dx)));
-    return { character: character, contours: contours, advanceWidth: advance, adjust: adjust };
+    return F.NotebookMetrics.adjustImportedGlyph(glyph, state.importedAdjust[character]);
+  }
+
+  // Alignment and export use the same bounded subset for very large fonts.
+  function baseCharactersForFont() {
+    if (!importedFont) return [];
+    const supported = importedFont.supportedBMPCharacters();
+    if (supported.length <= 6000) return supported;
+    return new Set([' ', ...uniqueVisibleCharacters(sourceText()),
+      ...Object.keys(state.importedAdjust), ...F.DefaultCharset.characters]);
   }
 
   function importedGlyphsForFont() {
-    if (!importedFont) return {};
-    const supported = importedFont.supportedBMPCharacters();
     const result = {};
-    // Export the whole base font, not just the characters that happen to be in
-    // the current paragraph. Bases are typically 1000-2000 glyphs; only very
-    // large fonts fall back to the referenced subset to keep export bounded.
-    if (supported.length <= 6000) {
-      for (const character of supported) {
-        if (isBaseGlyphRemoved(character)) continue;
-        const recorded = state.glyphs[character];
-        if (recorded && recorded.strokes && recorded.strokes.length) continue;
-        const glyph = adjustedImportedGlyph(character);
-        if (glyph) result[character] = glyph;
-      }
-      return result;
-    }
-    const keep = new Set([' ']);
-    for (const character of uniqueVisibleCharacters(sourceText())) keep.add(character);
-    for (const character of Object.keys(state.glyphs)) keep.add(character);
-    for (const character of F.DefaultCharset.characters) keep.add(character);
-    for (const character of keep) {
+    for (const character of baseCharactersForFont()) {
       if (isBaseGlyphRemoved(character)) continue;
       const recorded = state.glyphs[character];
       if (recorded && recorded.strokes && recorded.strokes.length) continue;
@@ -897,11 +887,11 @@
           : '录入：' + character);
       fragment.appendChild(span);
       if (isTarget) {
-        // Zero-size inline-block whose bottom edge sits on the line baseline.
+        // Empty inline that measures the baseline without changing line breaks.
         const probe = document.createElement('i');
         probe.className = 'baseline-probe';
         probe.setAttribute('aria-hidden', 'true');
-        fragment.appendChild(probe);
+        span.appendChild(probe);
       }
     }
     preview.appendChild(fragment);
@@ -998,6 +988,7 @@
     else if (kind === 'bigger') next.scale += scaleStep;
     else if (kind === 'smaller') next.scale -= scaleStep;
     currentAdjust = F.NotebookMetrics.clampAdjust(next);
+    if (draftStrokes.length) scheduleDraftCheck();
     const target = targetCharacter();
     const record = target ? state.glyphs[target] : null;
     if (!draftStrokes.length) {
@@ -1040,28 +1031,29 @@
   // written scale, centre the ink horizontally in a cell of
   // ceil(width) + 2×40 units, move its vertical centre to the set median, and
   // leave non-hanzi glyphs alone.
-  function alignableGlyphEntries() {
-    if (!F.GlyphAligner) return [];
-    const entries = [];
+  function* alignmentKeys() {
     for (const key of Object.keys(state.glyphs)) {
-      if (!F.GlyphAligner.isHanzi(key)) continue;
-      const record = state.glyphs[key];
-      if (!record || !record.strokes || !record.strokes.length) continue;
-      const metrics = normalizedGlyphs[key] || buildMetricsFor(key);
+      if (F.GlyphAligner.isHanzi(key) && state.glyphs[key]?.strokes?.length) yield key;
+    }
+    for (const key of baseCharactersForFont()) {
+      if (F.GlyphAligner.isHanzi(key) && !state.glyphs[key]?.strokes?.length && hasBaseGlyph(key)) yield key;
+    }
+  }
+
+  function alignableGlyphEntries() {
+    const entries = [];
+    for (const key of alignmentKeys()) {
+      const recorded = state.glyphs[key]?.strokes?.length;
+      const metrics = recorded ? normalizedGlyphs[key] : adjustedImportedGlyph(key);
       if (!metrics) continue;
-      entries.push({ key: key, character: key, adjust: record.adjust, bounds: metrics.bounds });
+      entries.push({ key, character: key, adjust: metrics.adjust,
+        bounds: metrics.bounds || contourBounds(metrics.contours) });
     }
     return entries;
   }
 
   function hasAlignableGlyph() {
-    if (!F.GlyphAligner) return false;
-    for (const key of Object.keys(state.glyphs)) {
-      if (!F.GlyphAligner.isHanzi(key)) continue;
-      const record = state.glyphs[key];
-      if (record && record.strokes && record.strokes.length) return true;
-    }
-    return false;
+    return Boolean(F.GlyphAligner && !alignmentKeys().next().done);
   }
 
   function applyAlignmentUpdates(updates) {
@@ -1070,9 +1062,11 @@
     let applied = 0;
     for (const update of updates) {
       const record = state.glyphs[update.key];
-      if (!record) continue;
-      record.adjust = F.NotebookMetrics.clampAdjust(update.adjust);
-      if (update.key === target) currentAdjust = F.NotebookMetrics.clampAdjust(record.adjust);
+      const adjust = F.NotebookMetrics.clampAdjust(update.adjust);
+      if (record?.strokes?.length) record.adjust = adjust;
+      else if (hasBaseGlyph(update.key)) state.importedAdjust[update.key] = adjust;
+      else continue;
+      if (update.key === target) currentAdjust = adjust;
       applied += 1;
     }
     if (!applied) return 0;
@@ -1093,11 +1087,8 @@
       toast('自动对齐只作用于汉字字形；当前字符“' + target + '”保持不变。');
       return;
     }
-    const record = state.glyphs[target];
-    if (!record || !record.strokes || !record.strokes.length) {
-      toast(hasBaseGlyph(target)
-        ? '当前字来自底稿字体，暂时只能对齐手写录入的汉字。'
-        : '当前字还没有录入，先写好这个字再自动对齐。', true);
+    if (!hasGlyph(target)) {
+      toast('当前字还没有录入，先写好这个字再自动对齐。', true);
       return;
     }
     refreshNormalized();
@@ -1108,7 +1099,7 @@
       return;
     }
     applyAlignmentUpdates([update]);
-    setStatus('已自动对齐当前字“' + target + '”：字形居中、统一字距，保留原有大小。');
+    setStatus('已自动对齐当前字“' + target + '”：字形居中、统一字距。');
     toast('已对齐当前字“' + target + '”');
   }
 
@@ -1116,17 +1107,18 @@
     refreshNormalized();
     const entries = alignableGlyphEntries();
     if (!entries.length) {
-      toast('还没有可对齐的手写汉字。', true);
+      toast('还没有可对齐的汉字。', true);
       return;
     }
     const updates = F.GlyphAligner.alignEntries(entries);
     const applied = applyAlignmentUpdates(updates);
-    setStatus('已按墨迹居中、统一字距自动对齐全文 ' + applied + ' 个汉字，保留原有大小。');
+    setStatus('已按墨迹居中、统一字距自动对齐全文 ' + applied + ' 个汉字。');
     toast('已自动对齐 ' + applied + ' 个汉字');
   }
 
   function renderTarget() {
     const target = targetCharacter();
+    if (target && target !== els.targetCharacter.textContent) revealChange(els.targetCharacter);
     els.targetCharacter.textContent = target || '—';
     els.targetCharacter.classList.toggle('is-empty', !target);
     if (target) {
@@ -1163,10 +1155,9 @@
         probe = document.createElement('i');
         probe.className = 'baseline-probe';
         probe.setAttribute('aria-hidden', 'true');
-        els.paragraphPreviewText.appendChild(probe);
       }
       probe.style.display = '';
-      target.parentNode.insertBefore(probe, target.nextSibling);
+      target.appendChild(probe);
     }
     markEditLine();
   }
@@ -1238,6 +1229,7 @@
   }
 
   function resetDraft() {
+    cancelDraftCheck();
     draftStrokes = [];
     currentStroke = null;
     smoothLast = null;
@@ -1264,7 +1256,7 @@
     renderTarget();
     updateButtons();
     redrawCanvas();
-    scrollTargetIntoView();
+    if (!options?.fromPreview) scrollTargetIntoView();
     return true;
   }
 
@@ -1284,7 +1276,7 @@
   function selectPosition(index) {
     const chars = sourceChars();
     if (index < 0 || index >= chars.length) return;
-    setEditPosition(index, { rerecord: hasGlyph(chars[index]) });
+    setEditPosition(index, { rerecord: hasGlyph(chars[index]), fromPreview: true });
   }
 
   // Sliding across the paragraph preview picks a contiguous text range. This
@@ -1435,6 +1427,7 @@
       adjust: F.NotebookMetrics.clampAdjust(currentAdjust),
       updatedAt: new Date().toISOString(),
     };
+    const isFirstGlyph = characterCount() === 0;
     state.glyphs[target] = record;
     const wasRerecord = sessionIsRerecord;
     resetDraft();
@@ -1447,6 +1440,10 @@
     renderAll();
     rebuildPreviewFont();
     if (hasNext) scrollTargetIntoView();
+
+    if (isFirstGlyph) {
+      toast('首字已录入！用顶部「字号」缩放预览，用「粗细」调整笔画。点「全文对齐」可自动对齐手写和底稿中的汉字。', false, 9000);
+    }
 
     if (hasNext) {
       setStatus('“' + target + '”已按书写原样保存。继续录入“' + next + '”（' +
@@ -1464,6 +1461,7 @@
   function undoStroke() {
     if (!draftStrokes.length) return;
     draftStrokes.pop();
+    scheduleDraftCheck();
     redrawCanvas();
     updateButtons();
   }
@@ -1902,6 +1900,8 @@
       importedFont = font;
       importedFontBuffer = buffer;
       state.removedBaseGlyphs = {};
+      state.importedAdjust = {};
+      lastAdjustTarget = null;
       saveStateNow();
       clearBasePreviewFont();
       clearQueueIfNeeded();
@@ -1931,6 +1931,8 @@
     importedFont = null;
     importedFontBuffer = null;
     state.removedBaseGlyphs = {};
+    state.importedAdjust = {};
+    lastAdjustTarget = null;
     saveStateNow();
     if (F.Store && typeof F.Store.clearImportedFont === 'function') {
       F.Store.clearImportedFont();
@@ -1945,11 +1947,48 @@
 
   /* ---------------- Writable preview overlay and input ---------------- */
 
-  // A two-step coach shown only for a fresh font: highlight -> write -> submit.
+  function cancelDraftCheck() {
+    clearTimeout(draftCheckTimer);
+    draftCheckTimer = null;
+    if (draftDrift) {
+      draftDrift = '';
+      updateWritingCoach();
+    }
+  }
+
+  function scheduleDraftCheck() {
+    cancelDraftCheck();
+    const target = targetCharacter();
+    if (!draftStrokes.length || currentStroke || !F.GlyphAligner.isHanzi(target)) return;
+    draftCheckTimer = setTimeout(function () {
+      draftCheckTimer = null;
+      if (currentStroke || targetCharacter() !== target) return;
+      const info = currentCorrectionGlyph();
+      if (info.source !== 'draft') return;
+      draftDrift = F.GlyphAligner.horizontalDrift(info.glyph);
+      updateWritingCoach();
+    }, 900);
+  }
+
+  function alignDraft() {
+    const info = currentCorrectionGlyph();
+    if (currentStroke || info.source !== 'draft' || !draftDrift) return;
+    // A single entry retains its own vertical centre. Do not touch the saved glyph.
+    const [update] = F.GlyphAligner.alignEntries([{
+      key: info.target, character: info.target, bounds: info.glyph.bounds, adjust: currentAdjust,
+    }]);
+    if (!update) return;
+    currentAdjust = F.NotebookMetrics.clampAdjust(update.adjust);
+    cancelDraftCheck();
+    redrawCanvas();
+    setStatus('已水平对齐“' + info.target + '”，可继续书写或点 ✓ 确认。');
+  }
+
   function updateWritingCoach() {
     if (!els.writingCoach) return;
-    let mode = '';
-    if (targetCharacter() && characterCount() === 0) {
+    let mode = draftDrift ? 'align' : '';
+    els.alignDraftButton.hidden = !draftDrift;
+    if (!mode && targetCharacter() && characterCount() === 0) {
       mode = draftStrokes.length ? 'submit' : 'write';
     }
     if (!mode) {
@@ -1957,7 +1996,10 @@
       els.writingCoach.removeAttribute('data-mode');
       return;
     }
-    els.writingCoachText.textContent = mode === 'submit' ? '点击提交' : '在高亮框内书写';
+    const hint = draftDrift ? '字迹偏' + draftDrift
+      : mode === 'submit' ? '写完点 ✓ 确认，或按 Enter' : '在框内写「' + targetCharacter() + '」';
+    if (els.writingCoachText.textContent !== hint) els.writingCoachText.textContent = hint;
+    if (els.writingCoach.dataset.mode !== mode) revealChange(els.writingCoach);
     els.writingCoach.dataset.mode = mode;
     els.writingCoach.hidden = false;
     positionWritingCoach();
@@ -1984,7 +2026,8 @@
       }
       anchor = els.writingCanvas.getBoundingClientRect();
     }
-    if (anchor.bottom <= previewRect.top || anchor.top >= previewRect.bottom) {
+    const canvas = els.writingCanvas.getBoundingClientRect();
+    if (canvas.bottom <= previewRect.top || canvas.top >= previewRect.bottom) {
       coach.style.visibility = 'hidden';
       return;
     }
@@ -1993,17 +2036,33 @@
     const height = coach.offsetHeight;
     let left;
     let top;
-    if (mode === 'submit') {
+    // Keep the toolbar and writing area clear, even on the first line.
+    if (mode === 'submit' && anchor.top - height - 10 >= panelRect.top + 6) {
       left = anchor.left + anchor.width / 2 - width / 2;
       top = anchor.top - height - 10;
+      coach.dataset.side = 'above';
     } else {
-      left = anchor.right + 14;
-      top = anchor.top + (anchor.height - height) / 2;
+      top = canvas.top + (canvas.height - height) / 2;
+      if (canvas.right + width + 24 <= panelRect.right) {
+        left = canvas.right + 14;
+        coach.dataset.side = 'right';
+      } else if (canvas.left - width - 24 >= panelRect.left) {
+        left = canvas.left - width - 14;
+        coach.dataset.side = 'left';
+      } else {
+        left = canvas.left + (canvas.width - width) / 2;
+        top = canvas.bottom + 10;
+        coach.dataset.side = 'below';
+      }
     }
     const minLeft = panelRect.left + 10;
     const maxLeft = panelRect.right - width - 10;
     if (maxLeft >= minLeft) left = Math.max(minLeft, Math.min(left, maxLeft));
-    top = Math.max(panelRect.top + 6, top);
+    if (mode === 'align' && coach.dataset.side === 'below' && top + height > panelRect.bottom) {
+      top = els.floatToolbar.getBoundingClientRect().top - height - 8;
+      coach.dataset.side = 'above';
+    }
+    top = Math.max(panelRect.top + 6, Math.min(top, panelRect.bottom - height - 6));
     coach.style.left = (left - panelRect.left) + 'px';
     coach.style.top = (top - panelRect.top) + 'px';
   }
@@ -2035,16 +2094,12 @@
     const span = els.paragraphPreview.querySelector('.preview-char.is-target');
     const probe = els.paragraphPreview.querySelector('.baseline-probe');
     if (!span || !probe) {
-      els.paragraphPreview.classList.remove('has-target');
       canvas.style.display = 'none';
       els.baselineRule.style.display = 'none';
       els.floatToolbar.style.display = 'none';
       positionWritingCoach();
       return;
     }
-    // Reserve enough top padding for the floating toolbar above a first-line
-    // target, so it never covers the editor heading.
-    els.paragraphPreview.classList.add('has-target');
     canvas.style.display = 'block';
     const containerRect = els.paragraphPreview.getBoundingClientRect();
     const spanRect = span.getBoundingClientRect();
@@ -2449,7 +2504,8 @@
     const cellSize = Math.max(1, notebook.cellSize);
     return {
       // Direct font-space capture: cell left edge = x0, baseline = y0, y up.
-      x: ((px - notebook.cellLeft) / cellSize) * 1000,
+      // The canvas reapplies the draft translation when drawing the next stroke.
+      x: ((px - notebook.cellLeft) / cellSize) * 1000 - currentAdjust.dx,
       y: ((notebook.baselineY - py) / cellSize) * 1000,
       time: event.timeStamp / 1000,
       pressure: Number.isFinite(event.pressure) ? event.pressure : 0,
@@ -2577,6 +2633,7 @@
     if (!draftStrokes.length) {
       currentAdjust = F.NotebookMetrics.defaultAdjust();
     }
+    cancelDraftCheck();
     activePointerId = event.pointerId;
     activePointerType = event.pointerType;
     currentStroke = { points: [] };
@@ -2634,6 +2691,7 @@
     }
     redrawCanvas();
     updateButtons();
+    scheduleDraftCheck();
   }
 
   function onPointerUp(event) {
@@ -2818,8 +2876,12 @@
       tab.setAttribute('data-ribbon-index', String(index));
       tab.setAttribute('aria-pressed', 'false');
       tab.addEventListener('click', function () {
+        if (ribbonActiveIndex === index) return;
         ribbonActiveIndex = index;
         applyRibbonVisibility();
+        for (const item of ribbonGroupEls) {
+          if (!item.classList.contains('is-ribbon-hidden')) revealChange(item);
+        }
       });
       nav.appendChild(tab);
     });
@@ -3132,17 +3194,7 @@
       els.fontFileInput.click();
       showOnboardStep(2);
     });
-    els.onboardFresh.addEventListener('click', function () {
-      state.glyphs = {};
-      state.paragraphText = '';
-      state.paragraphName = '';
-      resetDraft();
-      refreshNormalized();
-      saveStateNow();
-      renderAll();
-      rebuildPreviewFont();
-      showOnboardStep(2);
-    });
+    els.onboardFresh.addEventListener('click', startFreshWorkspace);
     els.onboardOpenDoc.addEventListener('click', function () {
       closeOnboarding();
       els.textFileInput.click();
@@ -3359,6 +3411,7 @@
     els.moveRightButton.addEventListener('click', function () { nudgeAdjust('right'); });
     els.scaleUpButton.addEventListener('click', function () { nudgeAdjust('bigger'); });
     els.scaleDownButton.addEventListener('click', function () { nudgeAdjust('smaller'); });
+    els.alignDraftButton.addEventListener('click', alignDraft);
     els.alignCurrentButton.addEventListener('click', alignCurrentGlyph);
     els.alignAllButton.addEventListener('click', alignAllGlyphs);
     els.resetAllButton.addEventListener('click', resetAllProgress);
@@ -3467,6 +3520,12 @@
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+      if (event.key === 'Enter' && document.activeElement === els.alignDraftButton) return;
+      if (event.key === 'Escape' && draftDrift) {
+        cancelDraftCheck();
+        event.preventDefault();
+        return;
+      }
       if (event.key === 'z' || event.key === 'Z') {
         undoStroke();
         event.preventDefault();
@@ -3509,7 +3568,43 @@
   let onboardLoadTimer = 0;
 
   function onboardingHasCache() {
-    return characterCount() > 0 || state.paragraphText.trim().length > 0;
+    return Boolean(importedFont) || characterCount() > 0 || state.paragraphText.trim().length > 0;
+  }
+
+  async function startFreshWorkspace() {
+    if (els.onboardStep1.inert) return;
+    if (onboardingHasCache() && !window.confirm(
+      '从头开始会清除本机保存的字形、文稿和底稿缓存，并恢复默认设置。原始字体文件不会被删除。确定继续吗？'
+    )) return;
+
+    const fresh = defaultState();
+    clearTimeout(saveTimer);
+    els.onboardStep1.inert = true;
+    try {
+      // Queue behind any startup save. Keep the existing session intact on failure.
+      const result = await F.Store.save(fresh, { clearBase: true });
+      if (!result.ok) throw result.error;
+    } catch (error) {
+      window.alert('无法重置本地进度。请检查浏览器存储权限和可用空间后重试。');
+      return;
+    } finally {
+      els.onboardStep1.inert = false;
+    }
+
+    state = fresh;
+    importedFont = null;
+    importedFontBuffer = null;
+    clearBasePreviewFont();
+    clearPreviewFace();
+    lastAdjustTarget = null;
+    currentAdjust = F.NotebookMetrics.defaultAdjust();
+    lastExportFile = null;
+    resetDraft();
+    resetSessionToFirstMissing();
+    refreshNormalized();
+    setStatus('');
+    renderAll();
+    showOnboardStep(2);
   }
 
   // Until the user confirms how to start, the whole background is inert (no
@@ -3534,34 +3629,7 @@
     const platform = navigator.platform || '';
     const touchPoints = Number(navigator.maxTouchPoints) || 0;
     const isIPad = /iPad/i.test(ua) || (platform === 'MacIntel' && touchPoints > 1);
-    const isIPhone = /iPhone|iPod/i.test(ua);
-    const hasPointer = typeof window.PointerEvent !== 'undefined';
-    const hasTouch = isIPad || touchPoints > 0 || 'ontouchstart' in window;
-    let device = isIPad ? 'iPad' : (isIPhone ? 'iPhone' : '非 iPad 设备');
-    let input = hasTouch
-      ? (hasPointer ? '触控 · 指针输入' : '触控')
-      : (hasPointer ? '鼠标 · 指针输入' : '鼠标 · 键盘');
-    let status = '兼容';
-    let note = '';
-    if (!isIPad) {
-      status = '兼容性有限';
-      note = isIPhone
-        ? '推荐使用 iPad 与 Apple Pencil。可继续进入，手写体验可能受限。'
-        : '当前设备非 iPad。可继续进入，手写与 Apple Pencil 体验可能受限。';
-    } else if (!hasPointer) {
-      status = '兼容性有限';
-      note = '当前浏览器缺少指针输入支持。可继续进入，手写功能可能受限。';
-    }
-    if (els.onboardDeviceName) els.onboardDeviceName.textContent = device;
-    if (els.onboardDeviceInput) els.onboardDeviceInput.textContent = input;
-    if (els.onboardCompatibility) {
-      els.onboardCompatibility.textContent = status;
-      els.onboardCompatibility.classList.toggle('is-warning', !isIPad || !hasPointer);
-    }
-    if (els.onboardDeviceNote) {
-      els.onboardDeviceNote.hidden = !note;
-      els.onboardDeviceNote.textContent = note;
-    }
+    els.onboardDeviceNote.hidden = isIPad;
   }
 
   function visibleOnboardButtons() {
@@ -3641,7 +3709,7 @@
     els.onboardStep1.hidden = isWelcome || isStep2;
     els.onboardStep2.hidden = !isStep2;
     if (isWelcome) updateWelcomeDevice();
-    // No saved work, no “读缓存” option at all (not a greyed-out button).
+    // No saved work, no “继续上次录入” option at all (not a greyed-out button).
     els.onboardContinue.hidden = !hasCache;
     els.onboardContinue.disabled = !hasCache;
     els.onboardCard.setAttribute('aria-labelledby',

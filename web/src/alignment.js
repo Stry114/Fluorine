@@ -102,7 +102,20 @@
     });
   }
 
+  // Compare bearings in font units, independent of zoom and vertical overflow.
+  function horizontalDrift(glyph) {
+    if (!glyph || !glyph.bounds || !(glyph.bounds.width > 0)) return '';
+    const left = glyph.bounds.x;
+    const right = glyph.advanceWidth - left - glyph.bounds.width;
+    if (left < -SIDE_BEARING) return '左';
+    if (right < -SIDE_BEARING) return '右';
+    const difference = left - right;
+    if (Math.abs(difference) < 3 * SIDE_BEARING) return '';
+    return difference > 0 ? '右' : '左';
+  }
+
   Fluorine.GlyphAligner = {
+    horizontalDrift,
     SIDE_BEARING: SIDE_BEARING,
     isHanzi: isHanzi,
     median: median,

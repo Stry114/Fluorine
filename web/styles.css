@@ -377,10 +377,13 @@ button {
   overflow-wrap: anywhere;
 }
 
+/* An inline-block introduces a soft wrap opportunity inside Latin words.
+   An empty zero-font inline measures the baseline without adding a break. */
 .baseline-probe {
-  display: inline-block;
-  width: 0;
-  height: 0;
+  display: inline;
+  font-size: 0;
+  line-height: 0;
+  pointer-events: none;
   vertical-align: baseline;
 }
 
@@ -2186,9 +2189,7 @@ body.onboarding-open {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
-}
-
-.editor-panel .paragraph-preview.has-target {
+  /* Keep the first line stationary when selecting a completed paragraph. */
   padding-top: var(--editor-top-pad, 82px);
 }
 
@@ -4172,133 +4173,39 @@ body {
 
 /* Welcome screen, shown before the two existing onboarding steps. */
 .welcome-step .onboarding-desc {
-  margin-bottom: 14px;
-}
-
-.welcome-features {
-  display: flex;
-  flex-direction: column;
-  margin: 0 0 14px;
-  padding: 4px 16px;
-  border-radius: 20px;
-  background: var(--ui-control);
-  list-style: none;
-}
-
-.welcome-features li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--ui-line);
-}
-
-.welcome-features li:first-child {
-  border-top: 0;
-}
-
-.welcome-feature-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-}
-
-.welcome-feature-icon svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.welcome-features li > span:last-child {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.welcome-features strong {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.welcome-features small {
-  color: var(--ui-muted);
-  font-size: 11.5px;
-  line-height: 1.45;
-}
-
-.welcome-device {
-  padding: 4px 16px;
-  border-radius: 20px;
-  background: var(--ui-control);
-}
-
-.welcome-device-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-top: 1px solid var(--ui-line);
-  color: var(--ui-muted);
-  font-size: 12px;
-}
-
-.welcome-device-row:first-child {
-  border-top: 0;
-}
-
-.welcome-device-row strong {
-  color: var(--ui-text);
-  font-size: 12px;
-  font-weight: 600;
-  text-align: right;
-}
-
-.welcome-device-row strong.is-warning {
-  color: #8a5a38;
+  margin-bottom: 0;
+  font-size: 15px;
+  line-height: 1.7;
+  text-wrap: pretty;
 }
 
 .welcome-device-note {
-  margin: 0;
-  padding: 10px 0 8px;
+  margin: 16px 0 0;
+  padding-top: 12px;
   border-top: 1px solid var(--ui-line);
-  color: #8a5a38;
-  font-size: 11.5px;
-  line-height: 1.55;
+  color: var(--ui-muted);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .welcome-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
+  margin-top: 24px;
 }
 
 .welcome-start {
-  min-height: 42px;
-  padding: 9px 26px;
+  width: 100%;
+  min-height: 46px;
   border: 0;
-  border-radius: 16px;
-  background: #e5e8f8;
-  color: var(--accent-strong);
-  font-size: 13.5px;
-  font-weight: 700;
+  border-radius: 14px;
+  background: var(--accent);
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
-  transition: background-color 150ms ease, transform 150ms cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 
 .welcome-start:hover {
-  background: #dce1f5;
-  transform: translateY(-1px);
+  background: var(--accent-strong);
 }
 
 .welcome-start:active {
@@ -4312,14 +4219,6 @@ body {
 
 .onboarding-step:not([hidden]) {
   animation: ui-hint-in 180ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
-}
-
-@media (max-width: 560px) {
-  .welcome-features,
-  .welcome-device {
-    padding-left: 12px;
-    padding-right: 12px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4832,13 +4731,23 @@ body {
   transform: rotate(45deg);
 }
 
-.writing-coach[data-mode="write"]::after {
+.writing-coach[data-side="right"]::after {
   left: -4px;
   top: 50%;
   margin-top: -5px;
 }
 
-.writing-coach[data-mode="submit"]::after {
+.writing-coach[data-side="left"]::after {
+  right: -4px;
+  top: calc(50% - 5px);
+}
+
+.writing-coach[data-side="below"]::after {
+  top: -4px;
+  left: calc(50% - 5px);
+}
+
+.writing-coach[data-side="above"]::after {
   left: 50%;
   bottom: -4px;
   margin-left: -5px;
@@ -4858,4 +4767,212 @@ body {
   .writing-coach {
     animation: none;
   }
+}
+
+/* Viewport-locked workspace: the page itself never scrolls. The editor fills
+   the remaining height and only the sidebar (plus the paragraph preview and
+   queue list, which already scroll internally) scrolls when its content is
+   taller than the viewport. */
+html,
+body {
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.officebar {
+  flex: 0 0 auto;
+}
+
+.workspace {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.editor-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.editor-panel .paragraph-preview {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
+.sidebar {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(84, 80, 100, 0.35) transparent;
+}
+
+/* Cards keep their natural height so the sidebar, not the cards, scrolls. */
+.sidebar > * {
+  flex-shrink: 0;
+}
+
+@media (min-width: 901px) {
+  .workspace {
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 900px) {
+  .workspace {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .editor-panel {
+    flex: 1 1 0;
+  }
+
+  /* Stacked layout: the sidebar becomes its own bounded scroll pane below the
+     editor instead of extending the whole document. */
+  .sidebar {
+    flex: 0 0 38%;
+    max-height: 38%;
+  }
+}
+
+/* macOS close control with a larger transparent touch target. */
+.doc-head,
+.export-head {
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.dialog-close,
+.export-close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  margin: 0 0 0 -12px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.dialog-close::before,
+.export-close::before {
+  content: '×';
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ff5f57;
+  box-shadow: inset 0 0 0 1px rgba(150, 25, 20, .2);
+  color: transparent;
+  font: bold 13px/14px Arial, sans-serif;
+}
+
+:is(.dialog-close, .export-close):is(:hover, :focus-visible, :active)::before {
+  color: #650b06;
+}
+
+:is(.dialog-close, .export-close):active::before {
+  background: #e34740;
+}
+
+.writing-coach[data-mode="align"] {
+  padding: 4px 4px 4px 14px;
+  gap: 10px;
+  font-size: 14px;
+  animation: none;
+}
+
+#alignDraftButton {
+  pointer-events: auto;
+  touch-action: manipulation;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: white;
+  color: var(--accent-strong);
+  font: inherit;
+  cursor: pointer;
+}
+
+#alignDraftButton:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
+/* Keep motion on controls and text, away from pen coordinates. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes workspace-arrive {
+    from { opacity: 0; translate: 0 9px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+
+  @keyframes tool-ready {
+    from { scale: .78; }
+    55% { scale: 1.1; }
+    to { scale: 1; }
+  }
+
+  @keyframes confirm-ring {
+    from { box-shadow: 0 0 0 0 rgba(91, 91, 214, .32); }
+    to { box-shadow: 0 0 0 9px rgba(91, 91, 214, 0); }
+  }
+
+  .onboarding-step:not([hidden]) :is(.onboard-btn, .welcome-actions),
+  .app-shell:not([inert]) .side-card {
+    animation: workspace-arrive 320ms cubic-bezier(.2,.8,.25,1) var(--arrival-delay, 0ms) backwards;
+  }
+
+  :is(.onboard-btn, .side-card):nth-child(2) { --arrival-delay: 45ms; }
+  :is(.onboard-btn, .side-card):nth-child(3) { --arrival-delay: 90ms; }
+  .sidebar .side-card:nth-child(4) { --arrival-delay: 135ms; }
+  .welcome-step .welcome-actions { --arrival-delay: 60ms; }
+
+  .app-shell:not([inert]) .officebar {
+    animation: workspace-arrive 260ms cubic-bezier(.2,.8,.25,1);
+  }
+
+  .app-shell:not([inert]) .editor-panel {
+    animation: ui-fade-in 300ms ease-out;
+  }
+
+  .ft-primary:enabled {
+    animation: confirm-ring 500ms ease-out;
+  }
+
+  .ft-primary:enabled svg,
+  .rb-toggle:has(input:checked) svg,
+  .queue-chip.is-current,
+  .writing-coach[data-mode="align"] button {
+    animation: tool-ready 280ms ease-out;
+  }
+
+  :is(.rb-btn, .ft-btn, .titlebar-icon-button) svg,
+  #alignDraftButton,
+  .welcome-start {
+    transition: scale 160ms ease, background-color 160ms ease;
+  }
+
+  :is(.rb-btn, .ft-btn, .titlebar-icon-button):enabled:hover svg {
+    scale: 1.08;
+  }
+
+  :is(#alignDraftButton, .welcome-start):active { scale: .95; }
 }

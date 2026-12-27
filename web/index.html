@@ -10,30 +10,30 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Fluorine">
-  <link rel="manifest" href="manifest.webmanifest?v=69">
+  <link rel="manifest" href="manifest.webmanifest?v=77">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <title>Fluorine Web · 用手写生成字体</title>
-  <link rel="stylesheet" href="styles.css?v=69">
+  <link rel="stylesheet" href="styles.css?v=77">
   <!--
     关键脚本提前用 defer 下载执行：页面可以先画出遮罩和“正在载入”提示，
     不再等全部脚本（含 pdf.js 等大文件）就绪后才显示引导，慢网下也不会露出可操作的后台。
   -->
-  <script defer src="src/models.js?v=69"></script>
-  <script defer src="src/charset.js?v=69"></script>
-  <script defer src="src/presets.js?v=69"></script>
-  <script defer src="src/geometry.js?v=69"></script>
-  <script defer src="src/normalizer.js?v=69"></script>
-  <script defer src="src/font-builder.js?v=69"></script>
-  <script defer src="vendor/pdf.min.js?v=69"></script>
-  <script defer src="vendor/pdf.worker.min.js?v=69"></script>
-  <script defer src="src/docx.js?v=69"></script>
-  <script defer src="vendor/opentype.min.js?v=69"></script>
-  <script defer src="src/imported-font.js?v=69"></script>
-  <script defer src="src/notebook.js?v=69"></script>
-  <script defer src="src/alignment.js?v=69"></script>
-  <script defer src="src/store.js?v=69"></script>
-  <script defer src="src/app.js?v=69"></script>
+  <script defer src="src/models.js?v=77"></script>
+  <script defer src="src/charset.js?v=77"></script>
+  <script defer src="src/presets.js?v=77"></script>
+  <script defer src="src/geometry.js?v=77"></script>
+  <script defer src="src/normalizer.js?v=77"></script>
+  <script defer src="src/font-builder.js?v=77"></script>
+  <script defer src="vendor/pdf.min.js?v=77"></script>
+  <script defer src="vendor/pdf.worker.min.js?v=77"></script>
+  <script defer src="src/docx.js?v=77"></script>
+  <script defer src="vendor/opentype.min.js?v=77"></script>
+  <script defer src="src/imported-font.js?v=77"></script>
+  <script defer src="src/notebook.js?v=77"></script>
+  <script defer src="src/alignment.js?v=77"></script>
+  <script defer src="src/store.js?v=77"></script>
+  <script defer src="src/app.js?v=77"></script>
 </head>
 <body class="onboarding-open">
   <!-- 引导完成前整块后台界面都是 inert：点击、键盘焦点、读屏和快捷键都不能操作它。 -->
@@ -301,8 +301,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/><path d="M8 11h6"/></svg>
         </button>
       </div>
-      <div class="writing-coach" id="writingCoach" role="status" aria-live="polite" hidden>
-        <span id="writingCoachText">在高亮框内书写</span>
+      <div class="writing-coach" id="writingCoach" hidden>
+        <span id="writingCoachText" role="status" aria-live="polite">在高亮框内书写</span>
+        <button type="button" id="alignDraftButton" hidden>对齐</button>
       </div>
       <div id="paragraphPreview" class="paragraph-preview" aria-label="文段预览与书写区">
         <div id="paragraphPreviewText" class="preview-text"></div>
@@ -370,8 +371,8 @@
   <div class="export-page" id="exportPage" hidden>
     <div class="export-card" role="dialog" aria-modal="true" aria-label="导出 TTF">
       <div class="export-head">
+        <button type="button" class="export-close" id="exportClose" aria-label="关闭" title="关闭"></button>
         <h2>导出 TTF</h2>
-        <button type="button" class="export-close" id="exportClose" aria-label="关闭">✕</button>
       </div>
       <div class="export-section">
         <h3>缺字补全方案</h3>
@@ -403,11 +404,11 @@
   <div class="doc-dialog" id="docDialog" hidden>
     <div class="doc-card" id="docDialogCard" role="dialog" aria-modal="true" aria-labelledby="docDialogTitle" tabindex="-1">
       <div class="doc-head">
+        <button type="button" class="dialog-close" id="docCloseButton" aria-label="关闭" title="关闭"></button>
         <div>
           <p class="eyebrow">文稿</p>
           <h2 id="docDialogTitle">打开文稿</h2>
         </div>
-        <button type="button" class="dialog-close" id="docCloseButton" aria-label="关闭">✕</button>
       </div>
       <div class="doc-body">
         <section class="doc-section">
@@ -445,11 +446,11 @@
   <div class="doc-dialog help-dialog" id="helpDialog" hidden>
     <div class="doc-card help-card" id="helpDialogCard" role="dialog" aria-modal="true" aria-labelledby="helpDialogTitle" tabindex="-1">
       <div class="doc-head">
+        <button type="button" class="dialog-close" id="helpCloseButton" aria-label="关闭" title="关闭"></button>
         <div>
           <p class="eyebrow">帮助</p>
           <h2 id="helpDialogTitle">字体安装</h2>
         </div>
-        <button type="button" class="dialog-close" id="helpCloseButton" aria-label="关闭">✕</button>
       </div>
       <section class="doc-section">
         <h3>Windows</h3>
@@ -475,11 +476,11 @@
   <div class="doc-dialog metadata-dialog" id="metadataDialog" hidden>
     <div class="doc-card metadata-card" id="metadataDialogCard" role="dialog" aria-modal="true" aria-labelledby="metadataDialogTitle" tabindex="-1">
       <div class="doc-head">
+        <button type="button" class="dialog-close" id="metadataCloseButton" aria-label="关闭" title="关闭"></button>
         <div>
           <p class="eyebrow">文件</p>
           <h2 id="metadataDialogTitle">编辑元数据</h2>
         </div>
-        <button type="button" class="dialog-close" id="metadataCloseButton" aria-label="关闭">✕</button>
       </div>
       <section class="doc-section">
         <h3>可编辑</h3>
@@ -531,32 +532,12 @@
       <section class="onboarding-step welcome-step" id="onboardWelcome" aria-labelledby="onboardWelcomeTitle" aria-describedby="onboardWelcomeDesc" hidden>
         <div class="onboard-meta">
           <span class="onboard-brand"><span class="onboard-brand-mark" aria-hidden="true">F</span>Fluorine</span>
-          <span class="onboard-progress">欢迎</span>
         </div>
-        <h2 id="onboardWelcomeTitle">欢迎使用 Fluorine</h2>
-        <p class="onboarding-desc" id="onboardWelcomeDesc">在浏览器内完成手写、预览与字体导出。</p>
-        <ul class="welcome-features">
-          <li>
-            <span class="welcome-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-pen"></use></svg></span>
-            <span><strong>手写录入</strong><small>在方框内书写字形，支持 Apple Pencil。</small></span>
-          </li>
-          <li>
-            <span class="welcome-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-doc"></use></svg></span>
-            <span><strong>文段排版</strong><small>导入或编辑文段，自动生成录入队列。</small></span>
-          </li>
-          <li>
-            <span class="welcome-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-export"></use></svg></span>
-            <span><strong>字体导出</strong><small>数据保存在本机，可导出 TrueType 字体。</small></span>
-          </li>
-        </ul>
-        <div class="welcome-device" role="status" aria-live="polite">
-          <div class="welcome-device-row"><span>设备</span><strong id="onboardDeviceName">检测中</strong></div>
-          <div class="welcome-device-row"><span>输入</span><strong id="onboardDeviceInput">检测中</strong></div>
-          <div class="welcome-device-row"><span>状态</span><strong id="onboardCompatibility">检测中</strong></div>
-          <p class="welcome-device-note" id="onboardDeviceNote" hidden></p>
-        </div>
+        <h2 id="onboardWelcomeTitle">把你的笔迹变成字体</h2>
+        <p class="onboarding-desc" id="onboardWelcomeDesc">在这里手写常用字，导出并安装字体后，就能在文档里打出自己的手写字。</p>
+        <p class="welcome-device-note" id="onboardDeviceNote" hidden>当前设备不是 iPad，仍可继续使用。手写推荐搭配 iPad 和 Apple Pencil。</p>
         <div class="welcome-actions">
-          <button type="button" class="welcome-start" id="onboardWelcomeStart">继续</button>
+          <button type="button" class="welcome-start" id="onboardWelcomeStart">开始制作</button>
         </div>
       </section>
 
@@ -566,7 +547,7 @@
           <span class="onboard-progress">第 1 步 / 共 2 步</span>
         </div>
         <h2 id="onboardTitle">选择开始方式</h2>
-        <p class="onboarding-desc" id="onboardDesc">选择一种方式开始录入。</p>
+        <p class="onboarding-desc" id="onboardDesc">第一次使用？选「从头开始」，下一步可直接使用内置字表。</p>
         <div class="onboard-options">
           <button type="button" class="onboard-btn onboard-primary" id="onboardContinue" hidden>
             <span class="onboard-icon onboard-icon-resume" aria-hidden="true">
@@ -577,8 +558,8 @@
               </svg>
             </span>
             <span class="onboard-copy">
-              <span class="onboard-label">读缓存</span>
-              <span class="onboard-hint">恢复上次进度。</span>
+              <span class="onboard-label">继续上次录入</span>
+              <span class="onboard-hint">恢复当前浏览器保存的字形和文稿</span>
             </span>
             <span class="onboard-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 5.5l6.5 6.5-6.5 6.5"/></svg></span>
           </button>
@@ -619,7 +600,7 @@
           <span class="onboard-progress">第 2 步 / 共 2 步</span>
         </div>
         <h2 id="onboardStep2Title">选择录入顺序</h2>
-        <p class="onboarding-desc" id="onboardStep2Desc">选择预设字表、名词表，或打开自有文稿。</p>
+        <p class="onboarding-desc" id="onboardStep2Desc">想先试写几个字？选「医学常用字表」。之后可在「文件」中更换文稿。</p>
         <div class="onboard-options">
           <button type="button" class="onboard-btn onboard-primary" id="onboardDefault">
             <span class="onboard-icon onboard-icon-medical" aria-hidden="true">
@@ -662,7 +643,7 @@
             </span>
             <span class="onboard-copy">
               <span class="onboard-label">自定义文稿</span>
-              <span class="onboard-hint">按文稿字符顺序录入</span>
+              <span class="onboard-hint">按文稿字符顺序录入，支持 TXT、Markdown、DOCX 和 PDF</span>
             </span>
             <span class="onboard-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 5.5l6.5 6.5-6.5 6.5"/></svg></span>
           </button>

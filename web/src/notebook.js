@@ -29,9 +29,11 @@
     const dy = Number(source.dy);
     const scale = Number(source.scale);
     const trailing = Number(source.trailing);
+    // Off-centre outlines can require more travel than a manual nudge.
+    const limit = trailing > 0 ? MAX_ADVANCE : 600;
     return {
-      dx: Number.isFinite(dx) ? Math.min(600, Math.max(-600, dx)) : 0,
-      dy: Number.isFinite(dy) ? Math.min(600, Math.max(-600, dy)) : 0,
+      dx: Number.isFinite(dx) ? Math.min(limit, Math.max(-limit, dx)) : 0,
+      dy: Number.isFinite(dy) ? Math.min(limit, Math.max(-limit, dy)) : 0,
       scale: Number.isFinite(scale) ? Math.min(2, Math.max(0.3, scale)) : 1,
       // Optional white space after the ink (before the next glyph's origin),
       // used by the auto-alignment action. Zero keeps the historic rule
@@ -114,6 +116,21 @@
       x: (point.x - centerX) * adjust.scale + centerX + adjust.dx,
       y: point.y * adjust.scale + adjust.dy,
     };
+  }
+
+  function adjustImportedGlyph(glyph, value) {
+    const adjust = clampAdjust(value);
+    if (!adjust.dx && !adjust.dy && adjust.scale === 1 && !adjust.trailing) return glyph;
+    const raw = boundsOfContours(glyph.contours);
+    const pivotX = (raw.minX + raw.maxX) / 2;
+    const contours = glyph.contours.map(contour =>
+      contour.map(point => transformPoint(point, pivotX, adjust)));
+    // Aligned outlines use the actual ink edge, not the original font's advance.
+    const right = adjust.trailing
+      ? pivotX + adjust.dx + raw.width * adjust.scale / 2 + adjust.trailing
+      : glyph.advanceWidth * adjust.scale + adjust.dx;
+    const advanceWidth = Math.max(MIN_ADVANCE, Math.min(MAX_ADVANCE, Math.round(right)));
+    return { character: glyph.character, contours, advanceWidth, adjust };
   }
 
   // Build export-ready metrics from font-space strokes. `strokes` points are
@@ -271,6 +288,7 @@
     defaultAdjust: defaultAdjust,
     pressureFactor: pressureFactor,
     buildGlyph: buildGlyph,
+    adjustImportedGlyph: adjustImportedGlyph,
     transformPoint: transformPoint,
     boundsOfContours: boundsOfContours,
     migrateGuideStrokes: migrateGuideStrokes,

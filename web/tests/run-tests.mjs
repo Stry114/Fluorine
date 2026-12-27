@@ -249,6 +249,14 @@ require(nbFont.data.length > 500 && nbFont.glyphCount === 3, 'notebook metrics b
 // median of the set. Non-hanzi entries are ignored.
 const AG = Fluorine.GlyphAligner;
 require(AG.isHanzi('一') && !AG.isHanzi('A'), 'aligner targets hanzi only');
+for (const [x, advanceWidth, direction] of [[340, 1170, '右'], [-240, 590, '左'],
+  [40, 910, ''], [40, 870, ''], [-63, 767, '左']]) {
+  const bounds = { x, y: -400, width: 830, height: 1500 };
+  require(AG.horizontalDrift({ bounds, advanceWidth }) === direction, 'horizontal drift at ' + x);
+  const [update] = AG.alignEntries([{ key: '涯', character: '涯', bounds }]);
+  close(update.adjust.dy, 0, 'draft alignment ignores vertical overflow');
+  close(x + update.adjust.dx, 40, 'draft alignment sets left bearing');
+}
 const alignSamples = {
   '一': [lineStroke],
   '二': [
@@ -280,6 +288,36 @@ for (const update of alignUpdates) {
   alignCenters.push(glyph.bounds.y + glyph.bounds.height / 2);
 }
 close(alignCenters[0], alignCenters[1], 'alignment shares the median vertical centre', 0.02);
+
+// Imported 持 has a negative bearing. Tall ink may extend past both vertical guides.
+for (const file of ['vendor/opentype.min.js', 'src/imported-font.js']) {
+  vm.runInThisContext(fs.readFileSync(path.join(root, 'web', file), 'utf8'), { filename: file });
+}
+for (const [x, y, width, height] of [[-63, -78, 743, 866], [-710, -300, 1300, 1310]]) {
+  const base = { character: '持', advanceWidth: 680, contours: [[
+    { x, y }, { x, y: y + height }, { x: x + width, y: y + height }, { x: x + width, y },
+  ]] };
+  let adjusted = base;
+  for (let pass = 0; pass < 2; pass++) {
+    const b = NB.boundsOfContours(adjusted.contours);
+    const [update] = AG.alignEntries([{ key: '持', character: '持', adjust: adjusted.adjust,
+      bounds: { x: b.minX, y: b.minY, width: b.width, height: b.height } }]);
+    adjusted = NB.adjustImportedGlyph(base, update.adjust);
+    const ink = NB.boundsOfContours(adjusted.contours);
+    close(ink.minX, 40, 'base left bearing');
+    close(adjusted.advanceWidth - ink.maxX, 40, 'base right bearing');
+    close(ink.minY, y, 'vertical overflow allowed');
+    close(ink.height, height, 'base height unchanged');
+    close(ink.width, width, 'base width unchanged');
+  }
+  const exported = Fluorine.TrueTypeFontBuilder.makeFontData({
+    document: { version: 3, glyphs: {} }, importedGlyphs: { '持': adjusted },
+    familyName: 'Alignment', now: new Date(1700000000000),
+  });
+  const loaded = Fluorine.ImportedFont.parse(exported.data.slice().buffer, 'alignment.ttf').glyph('持');
+  close(loaded.advanceWidth, width + 80, 'aligned advance survives TTF round trip');
+  close(NB.boundsOfContours(loaded.contours).minX, 40, 'aligned origin survives TTF round trip');
+}
 
 // Default common-character list: digits, letters, symbols, frequency-ordered hanzi.
 const DC = Fluorine.DefaultCharset;
@@ -350,7 +388,7 @@ for (const id of ['confirmButton', 'alignCurrentButton', 'alignAllButton',
   'docDialog', 'docChooseFileButton', 'clearStrokesButton', 'selectionCount', 'floatToolbar',
   'correctionCanvas', 'queueChips', 'helpDialog', 'helpButtonTop', 'helpButtonFile',
   'saveButtonTop', 'openMetadataButton', 'metadataDialog', 'metadataFamilyInput',
-  'fontInfoFamily', 'fontInfoCharacterCount', 'writingCoach', 'writingCoachText']) {
+  'fontInfoFamily', 'fontInfoCharacterCount', 'writingCoach', 'writingCoachText', 'alignDraftButton']) {
   require(indexHtml.includes(`id="${id}"`), `UI control is present: #${id}`);
 }
 require(!indexHtml.includes('id="presetSelect"'), 'old right-side preset select was removed');

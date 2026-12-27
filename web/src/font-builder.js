@@ -199,7 +199,7 @@
       contours: integerContours,
       advanceWidth: Math.max(
         (global.Fluorine && global.Fluorine.MIN_ADVANCE_WIDTH) || 200,
-        Math.min(1000, imported.advanceWidth)
+        Math.min(4000, imported.advanceWidth)
       ),
       data: null,
       bounds: integerBounds(integerContours),

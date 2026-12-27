@@ -198,7 +198,7 @@
       const normalized = normalizedContourDirections(contours);
       const advanceWidth = Math.max(
         Fluorine.MIN_ADVANCE_WIDTH || 200,
-        Math.min(1000, round((Number(glyph.advanceWidth) || 0) * scale))
+        Math.min(4000, round((Number(glyph.advanceWidth) || 0) * scale))
       );
       const result = {
         character: character,
